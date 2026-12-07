@@ -96,6 +96,30 @@ export interface SessionState {
   createdAt: string;
 }
 
+export interface SessionParticipantSummary {
+  id: string;
+  sessionId: string;
+  displayName: string;
+  joinedAt: string;
+  lastSeenAt: string;
+}
+
+export interface LiveSessionSummary {
+  id: string;
+  presentationId: string;
+  presentationTitle?: string;
+  presenterId: string;
+  sessionCode: string;
+  status: SessionStatus;
+  startedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  participantCount: number;
+  joinUrl?: string;
+  qrCodeDataUrl?: string;
+}
+
 export interface VoteSubmission {
   sessionId: string;
   questionId: string;

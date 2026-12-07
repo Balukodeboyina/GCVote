@@ -1,12 +1,32 @@
+import { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { Navbar } from './components/Navbar.js';
 import { AuthView } from './components/auth/AuthView.js';
 import { PresenterDashboard } from './components/dashboard/PresenterDashboard.js';
+import { ParticipantJoinPage } from './components/participant/ParticipantJoinPage.js';
 import { StatusIndicator } from './components/StatusIndicator.js';
 import { Layers, Database, Cpu, CheckCircle } from 'lucide-react';
 
+function getInitialJoinRoute(): { isJoin: boolean; code: string } {
+  if (typeof window === 'undefined') return { isJoin: false, code: '' };
+  const path = window.location.pathname;
+  const match = path.match(/^\/join(?:\/([A-Za-z0-9]+))?\/?$/);
+  if (match) {
+    return { isJoin: true, code: (match[1] || '').toUpperCase() };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const codeParam = params.get('code');
+  if (codeParam) {
+    return { isJoin: true, code: codeParam.toUpperCase() };
+  }
+  return { isJoin: false, code: '' };
+}
+
 function AppContent() {
   const { user, loading } = useAuth();
+  const initialJoin = getInitialJoinRoute();
+  const [showJoinPage, setShowJoinPage] = useState(initialJoin.isJoin);
+  const [joinCode] = useState(initialJoin.code);
 
   if (loading) {
     return (
@@ -19,10 +39,23 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      <Navbar />
+      <Navbar
+        isParticipantView={showJoinPage}
+        onToggleParticipantView={() => setShowJoinPage((prev) => !prev)}
+      />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col items-center">
-        {user ? (
+        {showJoinPage && !user ? (
+          <ParticipantJoinPage
+            initialCode={joinCode}
+            onBackToPresenter={() => {
+              setShowJoinPage(false);
+              if (window.location.pathname.startsWith('/join')) {
+                window.history.replaceState({}, '', '/');
+              }
+            }}
+          />
+        ) : user ? (
           /* Authenticated Presenter Dashboard */
           <PresenterDashboard />
         ) : (

@@ -15,19 +15,20 @@ model User {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   presentations Presentation[]
+  liveSessions  LiveSession[]
 }
 
 model Presentation {
-  id          String       @id @default(uuid())
-  title       String
-  description String?
-  ownerId     String
-  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  questions   Question[]
-  slides      Slide[]
-  sessions    Session[]
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id           String        @id @default(uuid())
+  title        String
+  description  String?
+  ownerId      String
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  questions    Question[]
+  slides       Slide[]
+  liveSessions LiveSession[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@index([ownerId])
 }
@@ -74,47 +75,70 @@ model Option {
   @@index([questionId])
 }
 
-model Session {
-  id                 String       @id @default(uuid())
-  presentationId     String
-  presentation       Presentation @relation(fields: [presentationId], references: [id], onDelete: Cascade)
-  code               String       @unique
-  status             String       @default("WAITING")
-  currentSlideIndex  Int          @default(0)
-  acceptingResponses Boolean      @default(true)
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
-  responses          Response[]
-  qaQuestions        QAQuestion[]
+model LiveSession {
+  id             String               @id @default(uuid())
+  presentationId String               @map("presentation_id")
+  presentation   Presentation         @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+  presenterId    String               @map("presenter_id")
+  presenter      User                 @relation(fields: [presenterId], references: [id], onDelete: Cascade)
+  sessionCode    String               @unique @map("session_code")
+  status         String               @default("WAITING") // WAITING, ACTIVE, PAUSED, ENDED
+  startedAt      DateTime?            @map("started_at")
+  endedAt        DateTime?            @map("ended_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  participants   SessionParticipant[]
+  responses      Response[]
+  qaQuestions    QAQuestion[]
+
+  @@index([presentationId])
+  @@index([presenterId])
+  @@index([sessionCode])
+  @@index([presentationId, status])
+  @@map("live_sessions")
+}
+
+model SessionParticipant {
+  id                   String      @id @default(uuid())
+  sessionId            String      @map("session_id")
+  session              LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  displayName          String      @map("display_name")
+  participantTokenHash String      @unique @map("participant_token_hash")
+  joinedAt             DateTime    @default(now()) @map("joined_at")
+  lastSeenAt           DateTime    @default(now()) @map("last_seen_at")
+
+  @@index([sessionId])
+  @@index([participantTokenHash])
+  @@map("session_participants")
 }
 
 model Response {
-  id            String   @id @default(uuid())
+  id            String      @id @default(uuid())
   sessionId     String
-  session       Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session       LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   questionId    String
-  question      Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  question      Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
   optionId      String?
-  option        Option?  @relation(fields: [optionId], references: [id], onDelete: SetNull)
+  option        Option?     @relation(fields: [optionId], references: [id], onDelete: SetNull)
   textResponse  String?
   ratingValue   Int?
   participantId String
-  createdAt     DateTime @default(now())
+  createdAt     DateTime    @default(now())
 
   @@index([sessionId, questionId])
   @@index([participantId])
 }
 
 model QAQuestion {
-  id            String   @id @default(uuid())
+  id            String      @id @default(uuid())
   sessionId     String
-  session       Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session       LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   participantId String
   questionText  String
-  upvotesCount  Int      @default(0)
-  isAnswered    Boolean  @default(false)
-  isPinned      Boolean  @default(false)
-  createdAt     DateTime @default(now())
+  upvotesCount  Int         @default(0)
+  isAnswered    Boolean     @default(false)
+  isPinned      Boolean     @default(false)
+  createdAt     DateTime    @default(now())
 
   @@index([sessionId])
 }

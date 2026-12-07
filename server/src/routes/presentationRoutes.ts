@@ -10,6 +10,7 @@ import { validate } from '../middleware/validate.js';
 import { createPresentationSchema, updatePresentationSchema } from '../validation/presentation.js';
 import { requireAuth } from '../middleware/auth.js';
 import questionRoutes from './questionRoutes.js';
+import presentationSessionRoutes from './presentationSessionRoutes.js';
 
 const router = Router();
 
@@ -24,5 +25,8 @@ router.delete('/:id', deletePresentation);
 
 // Nested question builder routes
 router.use('/:presentationId/questions', questionRoutes);
+
+// Nested live session routes
+router.use('/:presentationId/sessions', presentationSessionRoutes);
 
 export default router;

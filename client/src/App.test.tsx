@@ -127,7 +127,7 @@ describe('PulseVote Client App Foundation Tests', () => {
     const userMatches = await screen.findAllByText('Dr. Evelyn Reed');
     expect(userMatches.length).toBeGreaterThan(0);
     expect(screen.getByText('Total Presentations')).toBeInTheDocument();
-    expect(screen.getByText('Annual Research Symposium')).toBeInTheDocument();
+    expect(screen.getAllByText('Annual Research Symposium').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Create Presentation/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sign Out/i })).toBeInTheDocument();
   });

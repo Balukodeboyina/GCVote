@@ -5,6 +5,7 @@ import { Button } from '../ui/Button.js';
 import { Badge } from '../ui/Badge.js';
 import { PresentationModal, PresentationData } from './PresentationModal.js';
 import { DeleteConfirmModal } from './DeleteConfirmModal.js';
+import { LiveSessionPanel } from './LiveSessionPanel.js';
 import { PresentationEditor } from '../editor/PresentationEditor.js';
 import {
   Plus,
@@ -18,6 +19,7 @@ import {
   FolderOpen,
   User,
   Sliders,
+  Radio,
 } from 'lucide-react';
 
 export interface Presentation {
@@ -37,6 +39,9 @@ export function PresenterDashboard() {
 
   // Active Presentation being edited in Question Builder
   const [activeEditingPresentation, setActiveEditingPresentation] = useState<Presentation | null>(null);
+
+  // Selected Presentation for Live Session Panel
+  const [liveSessionPresentationId, setLiveSessionPresentationId] = useState<string | null>(null);
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -276,6 +281,14 @@ export function PresenterDashboard() {
         </div>
       </div>
 
+      {/* Live Session Management Section */}
+      <LiveSessionPanel
+        presentations={presentations.map((p) => ({ id: p.id, title: p.title }))}
+        selectedPresentationId={liveSessionPresentationId}
+        onSelectPresentation={(id) => setLiveSessionPresentationId(id)}
+        token={token}
+      />
+
       {/* Recent Presentations Section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -354,6 +367,15 @@ export function PresenterDashboard() {
                     >
                       <Sliders className="w-3.5 h-3.5" />
                       Edit Questions
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setLiveSessionPresentationId(pres.id)}
+                      className="text-xs px-2.5 text-brand-400 hover:text-brand-300 border-brand-800/60"
+                      title="Manage Live Session"
+                    >
+                      <Radio className="w-3.5 h-3.5" />
                     </Button>
                     <Button
                       variant="outline"

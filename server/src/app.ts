@@ -6,6 +6,7 @@ import { SocketManager } from './sockets/index.js';
 import { SystemHealth } from '@pulsevote/shared';
 import authRoutes from './routes/authRoutes.js';
 import presentationRoutes from './routes/presentationRoutes.js';
+import sessionRoutes from './routes/sessionRoutes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -45,6 +46,9 @@ export function createApp(): Express {
 
   // Presentation CRUD routes
   app.use('/api/presentations', presentationRoutes);
+
+  // Live session & participant joining routes
+  app.use('/api/sessions', sessionRoutes);
 
   // 404 handler for unknown API routes
   app.use('/api/*', (_req: Request, res: Response) => {
