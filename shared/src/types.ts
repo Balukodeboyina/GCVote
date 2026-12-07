@@ -111,6 +111,7 @@ export interface LiveSessionSummary {
   presenterId: string;
   sessionCode: string;
   status: SessionStatus;
+  currentQuestionIndex: number;
   startedAt: string | null;
   endedAt: string | null;
   createdAt: string;

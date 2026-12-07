@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../ui/Card.js';
 import { Button } from '../ui/Button.js';
 import { Badge } from '../ui/Badge.js';
 import { SessionStatus } from '@pulsevote/shared';
+import { useLiveSessionSocket } from '../../hooks/useLiveSessionSocket.js';
 import {
   Users,
   AlertCircle,
@@ -13,6 +14,9 @@ import {
   CheckCircle2,
   LogOut,
   QrCode,
+  Wifi,
+  WifiOff,
+  Circle,
 } from 'lucide-react';
 
 interface JoinedState {
@@ -100,41 +104,25 @@ export function ParticipantJoinPage({
     }
   }, [initialCode]);
 
-  // Poll session status while joined (no WebSockets in v0.3)
-  const pollStatus = useCallback(async () => {
-    if (!joined) return;
-    try {
-      const res = await fetch(
-        `/api/sessions/code/${encodeURIComponent(joined.sessionCode)}/status`,
-        {
-          headers: {
-            'x-participant-token': joined.participantToken,
-          },
-        }
-      );
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.session) {
-        setJoined((prev) =>
-          prev
-            ? {
-                ...prev,
-                status: data.session.status,
-                presentationTitle: data.session.presentationTitle,
-              }
-            : null
-        );
-      }
-    } catch {
-      // ignore transient polling errors
-    }
+  const socketAuth = useMemo(() => {
+    if (!joined || joined.status === 'ENDED') return null;
+    return {
+      role: 'PARTICIPANT' as const,
+      participantToken: joined.participantToken,
+      sessionCode: joined.sessionCode,
+    };
   }, [joined]);
 
-  useEffect(() => {
-    if (!joined || joined.status === 'ENDED') return;
-    const timer = setInterval(pollStatus, 4000);
-    return () => clearInterval(timer);
-  }, [joined, pollStatus]);
+  const { connectionStatus, connectionError, stateSync } = useLiveSessionSocket(
+    socketAuth,
+    Boolean(socketAuth)
+  );
+
+  const effectiveStatus: SessionStatus = stateSync?.status || joined?.status || 'WAITING';
+  const effectiveTitle = stateSync?.presentationTitle || joined?.presentationTitle || '';
+  const currentQuestion = stateSync?.currentQuestion || null;
+  const currentQuestionIndex = stateSync?.currentQuestionIndex ?? 0;
+  const totalQuestions = stateSync?.totalQuestions ?? 0;
 
   const handleJoinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,7 +168,6 @@ export function ParticipantJoinPage({
       const data = await res.json();
 
       if (!res.ok) {
-        // If stored token was invalid/expired for this session, clear it and surface error
         if (res.status === 401 && existingToken) {
           localStorage.removeItem(getStorageKey(cleanCode));
         }
@@ -238,32 +225,61 @@ export function ParticipantJoinPage({
       <div className="w-full max-w-md mx-auto py-4 px-2">
         <Card className="p-6 sm:p-8 border-slate-800 bg-slate-900/90 shadow-2xl space-y-6">
           {/* Header Info */}
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-4">
             <div>
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Session {joined.sessionCode}
               </span>
-              <h2 className="text-base font-bold text-white line-clamp-1">
-                {joined.presentationTitle}
-              </h2>
+              <h2 className="text-base font-bold text-white line-clamp-1">{effectiveTitle}</h2>
             </div>
-            <Badge
-              variant={
-                joined.status === 'ACTIVE'
-                  ? 'success'
-                  : joined.status === 'PAUSED'
-                  ? 'warning'
-                  : joined.status === 'WAITING'
-                  ? 'info'
-                  : 'default'
-              }
-            >
-              {joined.status}
-            </Badge>
+
+            <div className="flex flex-col items-end gap-1.5">
+              <Badge
+                variant={
+                  effectiveStatus === 'ACTIVE'
+                    ? 'success'
+                    : effectiveStatus === 'PAUSED'
+                    ? 'warning'
+                    : effectiveStatus === 'WAITING'
+                    ? 'info'
+                    : 'default'
+                }
+              >
+                {effectiveStatus}
+              </Badge>
+
+              {effectiveStatus !== 'ENDED' && (
+                <span className="text-[11px] flex items-center gap-1 text-slate-400">
+                  {connectionStatus === 'connected' ? (
+                    <>
+                      <Wifi className="w-3 h-3 text-emerald-400" />
+                      <span className="text-emerald-400">Connected</span>
+                    </>
+                  ) : connectionStatus === 'reconnecting' || connectionStatus === 'connecting' ? (
+                    <span className="text-amber-400">Reconnecting...</span>
+                  ) : (
+                    <>
+                      <WifiOff className="w-3 h-3 text-rose-400" />
+                      <span className="text-rose-400">Disconnected</span>
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
           </div>
 
+          {connectionError && effectiveStatus !== 'ENDED' && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs flex items-center gap-2"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{connectionError}</span>
+            </div>
+          )}
+
           {/* Status-Specific Body */}
-          {joined.status === 'WAITING' && (
+          {effectiveStatus === 'WAITING' && (
             <div className="py-6 text-center space-y-4">
               <div className="w-16 h-16 rounded-2xl bg-brand-950/80 border border-brand-800/60 text-brand-400 flex items-center justify-center mx-auto">
                 <Clock className="w-8 h-8 animate-pulse" />
@@ -271,28 +287,68 @@ export function ParticipantJoinPage({
               <div className="space-y-1.5">
                 <h3 className="text-xl font-bold text-white">You&apos;re in, {joined.displayName}!</h3>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  Waiting for the presenter to start the presentation. Hang tight — this screen will update automatically.
+                  Waiting for the presenter to start the presentation. This screen will update automatically in real time.
                 </p>
               </div>
             </div>
           )}
 
-          {joined.status === 'ACTIVE' && (
-            <div className="py-6 text-center space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-950/80 border border-emerald-800/60 text-emerald-400 flex items-center justify-center mx-auto">
-                <Radio className="w-8 h-8 animate-pulse" />
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-xl font-bold text-white">Session is Live!</h3>
-                <p className="text-sm text-slate-400 leading-relaxed">
-                  Connected as <span className="text-slate-200 font-semibold">{joined.displayName}</span>.
-                  Interactive questions and live responses will appear here in upcoming milestones.
-                </p>
-              </div>
+          {effectiveStatus === 'ACTIVE' && (
+            <div className="py-2 space-y-4">
+              {currentQuestion ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span className="font-semibold text-brand-400">
+                      Question {currentQuestionIndex + 1} of {totalQuestions}
+                    </span>
+                    <span className="font-mono text-[11px] uppercase">
+                      {currentQuestion.type.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  <h3 className="text-lg font-bold text-white leading-snug">
+                    {currentQuestion.questionText}
+                  </h3>
+
+                  {currentQuestion.options && currentQuestion.options.length > 0 ? (
+                    <div className="space-y-2">
+                      {currentQuestion.options.map((opt) => (
+                        <div
+                          key={opt.id}
+                          className="p-3 rounded-xl border border-slate-800 bg-slate-950/80 text-sm text-slate-200 flex items-center justify-between"
+                        >
+                          <span>{opt.text}</span>
+                          <Circle className="w-4 h-4 text-slate-600" />
+                        </div>
+                      ))}
+                      <p className="text-[11px] text-slate-500 text-center pt-1">
+                        Live response submission activates in v0.5.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/70 text-xs text-slate-400 text-center">
+                      Interactive {currentQuestion.type.toLowerCase().replace('_', ' ')} view synchronized.
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="py-6 text-center space-y-4">
+                  <div className="w-16 h-16 rounded-2xl bg-emerald-950/80 border border-emerald-800/60 text-emerald-400 flex items-center justify-center mx-auto">
+                    <Radio className="w-8 h-8 animate-pulse" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-xl font-bold text-white">Session is Live!</h3>
+                    <p className="text-sm text-slate-400 leading-relaxed">
+                      Connected as <span className="text-slate-200 font-semibold">{joined.displayName}</span>.
+                      Waiting for the presenter to display a question.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {joined.status === 'PAUSED' && (
+          {effectiveStatus === 'PAUSED' && (
             <div className="py-6 text-center space-y-4">
               <div className="w-16 h-16 rounded-2xl bg-amber-950/80 border border-amber-800/60 text-amber-400 flex items-center justify-center mx-auto">
                 <PauseCircle className="w-8 h-8" />
@@ -306,7 +362,7 @@ export function ParticipantJoinPage({
             </div>
           )}
 
-          {joined.status === 'ENDED' && (
+          {effectiveStatus === 'ENDED' && (
             <div className="py-6 text-center space-y-4">
               <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 text-slate-300 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />

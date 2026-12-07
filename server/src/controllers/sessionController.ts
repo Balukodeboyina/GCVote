@@ -9,7 +9,8 @@ import {
   isValidStatusTransition,
 } from '../utils/sessionUtils.js';
 import { JoinSessionInput, StartSessionInput } from '../validation/session.js';
-import { SessionStatus } from '@pulsevote/shared';
+import { SessionStatus, WS_EVENTS } from '@pulsevote/shared';
+import { SocketManager } from '../sockets/index.js';
 
 const ACTIVE_STATUSES = ['WAITING', 'ACTIVE', 'PAUSED'];
 
@@ -75,6 +76,7 @@ async function formatPresenterSessionResponse(session: {
   presenterId: string;
   sessionCode: string;
   status: string;
+  currentQuestionIndex?: number;
   startedAt: Date | null;
   endedAt: Date | null;
   createdAt: Date;
@@ -92,6 +94,7 @@ async function formatPresenterSessionResponse(session: {
     presenterId: session.presenterId,
     sessionCode: session.sessionCode,
     status: session.status as SessionStatus,
+    currentQuestionIndex: session.currentQuestionIndex ?? 0,
     startedAt: session.startedAt ? session.startedAt.toISOString() : null,
     endedAt: session.endedAt ? session.endedAt.toISOString() : null,
     createdAt: session.createdAt.toISOString(),
@@ -348,6 +351,28 @@ async function transitionSessionStatus(
       _count: { select: { participants: true } },
     },
   });
+
+  const eventMap: Record<SessionStatus, string> = {
+    WAITING: WS_EVENTS.PRESENTATION_STATE_SYNC,
+    ACTIVE:
+      currentStatus === 'WAITING'
+        ? WS_EVENTS.SESSION_STARTED
+        : WS_EVENTS.SESSION_RESUMED,
+    PAUSED: WS_EVENTS.SESSION_PAUSED,
+    ENDED: WS_EVENTS.SESSION_ENDED,
+  };
+
+  const socketManager = SocketManager.getInstance();
+  await socketManager.broadcastSessionLifecycle(
+    updated.id,
+    eventMap[targetStatus],
+    updated.sessionCode,
+    targetStatus
+  );
+
+  if (targetStatus === 'ENDED') {
+    socketManager.scheduleSessionCleanup(updated.id);
+  }
 
   res.status(200).json({
     message: `Session transitioned to ${targetStatus}.`,

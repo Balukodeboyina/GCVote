@@ -1,0 +1,261 @@
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { io, Socket } from 'socket.io-client';
+import {
+  WS_EVENTS,
+  PresentationStateSyncPayload,
+  QuestionChangedPayload,
+  SessionLifecyclePayload,
+  ParticipantPresencePayload,
+  ParticipantCountPayload,
+} from '@pulsevote/shared';
+
+export type LiveConnectionStatus =
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'disconnected'
+  | 'error';
+
+export interface LiveNotification {
+  id: string;
+  message: string;
+  type: 'join' | 'leave' | 'info' | 'error';
+  timestamp: string;
+}
+
+export type LiveSocketAuth =
+  | {
+      role: 'PRESENTER';
+      token: string;
+      sessionId: string;
+    }
+  | {
+      role: 'PARTICIPANT';
+      participantToken: string;
+      sessionCode: string;
+    };
+
+export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true) {
+  const [connectionStatus, setConnectionStatus] = useState<LiveConnectionStatus>('idle');
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [stateSync, setStateSync] = useState<PresentationStateSyncPayload | null>(null);
+  const [notifications, setNotifications] = useState<LiveNotification[]>([]);
+  const [latencyMs, setLatencyMs] = useState<number | null>(null);
+
+  const socketRef = useRef<Socket | null>(null);
+  const pingSentRef = useRef<number | null>(null);
+
+  const addNotification = useCallback(
+    (message: string, type: LiveNotification['type'] = 'info') => {
+      const item: LiveNotification = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        message,
+        type,
+        timestamp: new Date().toISOString(),
+      };
+      setNotifications((prev) => [item, ...prev].slice(0, 6));
+    },
+    []
+  );
+
+  const authKey = auth
+    ? auth.role === 'PRESENTER'
+      ? `PRESENTER:${auth.sessionId}:${auth.token}`
+      : `PARTICIPANT:${auth.sessionCode}:${auth.participantToken}`
+    : '';
+
+  useEffect(() => {
+    if (!enabled || !auth) {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+      setConnectionStatus('idle');
+      setStateSync(null);
+      return;
+    }
+
+    setConnectionStatus('connecting');
+    setConnectionError(null);
+
+    const socket = io('/live', {
+      auth,
+      autoConnect: true,
+      reconnection: true,
+      reconnectionAttempts: 15,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      transports: ['websocket', 'polling'],
+    });
+
+    socketRef.current = socket;
+
+    const sendHeartbeat = () => {
+      if (socket.connected) {
+        pingSentRef.current = Date.now();
+        socket.emit(WS_EVENTS.PING);
+      }
+    };
+
+    socket.on('connect', () => {
+      setConnectionStatus('connected');
+      setConnectionError(null);
+      sendHeartbeat();
+      socket.emit(WS_EVENTS.REQUEST_STATE_SYNC);
+    });
+
+    socket.on('disconnect', (reason) => {
+      if (reason === 'io server disconnect' || reason === 'io client disconnect') {
+        setConnectionStatus('disconnected');
+      } else {
+        setConnectionStatus('reconnecting');
+      }
+    });
+
+    socket.io.on('reconnect_attempt', () => {
+      setConnectionStatus('reconnecting');
+    });
+
+    socket.io.on('reconnect', () => {
+      setConnectionStatus('connected');
+      setConnectionError(null);
+      socket.emit(WS_EVENTS.REQUEST_STATE_SYNC);
+    });
+
+    socket.io.on('reconnect_failed', () => {
+      setConnectionStatus('disconnected');
+      setConnectionError('Unable to reconnect to the live session.');
+    });
+
+    socket.on('connect_error', (err) => {
+      setConnectionStatus('error');
+      setConnectionError(err.message || 'WebSocket connection failed.');
+    });
+
+    socket.on(WS_EVENTS.PONG, () => {
+      if (pingSentRef.current) {
+        setLatencyMs(Date.now() - pingSentRef.current);
+        pingSentRef.current = null;
+      }
+    });
+
+    socket.on(WS_EVENTS.PRESENTATION_STATE_SYNC, (payload: PresentationStateSyncPayload) => {
+      setStateSync(payload);
+    });
+
+    socket.on(WS_EVENTS.QUESTION_CHANGED, (payload: QuestionChangedPayload) => {
+      setStateSync((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentQuestionIndex: payload.currentQuestionIndex,
+              totalQuestions: payload.totalQuestions,
+              currentQuestion: payload.currentQuestion,
+              timestamp: payload.timestamp,
+            }
+          : prev
+      );
+    });
+
+    const handleLifecycle = (payload: SessionLifecyclePayload) => {
+      setStateSync((prev) =>
+        prev ? { ...prev, status: payload.status, timestamp: payload.timestamp } : prev
+      );
+    };
+
+    socket.on(WS_EVENTS.SESSION_STARTED, handleLifecycle);
+    socket.on(WS_EVENTS.SESSION_PAUSED, handleLifecycle);
+    socket.on(WS_EVENTS.SESSION_RESUMED, handleLifecycle);
+    socket.on(WS_EVENTS.SESSION_ENDED, (payload: SessionLifecyclePayload) => {
+      handleLifecycle(payload);
+      addNotification('Live session has ended.', 'info');
+    });
+
+    socket.on(WS_EVENTS.PARTICIPANT_CONNECTED, (payload: ParticipantPresencePayload) => {
+      addNotification(`${payload.displayName} joined the session`, 'join');
+      setStateSync((prev) =>
+        prev ? { ...prev, connectedParticipants: payload.connectedParticipants } : prev
+      );
+    });
+
+    socket.on(WS_EVENTS.PARTICIPANT_DISCONNECTED, (payload: ParticipantPresencePayload) => {
+      addNotification(`${payload.displayName} disconnected`, 'leave');
+      setStateSync((prev) =>
+        prev ? { ...prev, connectedParticipants: payload.connectedParticipants } : prev
+      );
+    });
+
+    socket.on(WS_EVENTS.PARTICIPANT_COUNT_UPDATED, (payload: ParticipantCountPayload) => {
+      setStateSync((prev) =>
+        prev ? { ...prev, connectedParticipants: payload.connectedParticipants } : prev
+      );
+    });
+
+    socket.on(WS_EVENTS.EVENT_ERROR, (payload: { error?: string }) => {
+      if (payload?.error) {
+        setConnectionError(payload.error);
+        addNotification(payload.error, 'error');
+      }
+    });
+
+    const heartbeatInterval = setInterval(sendHeartbeat, 20000);
+
+    return () => {
+      clearInterval(heartbeatInterval);
+      socket.disconnect();
+      socketRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authKey, enabled, addNotification]);
+
+  const emitPresenterEvent = useCallback((event: string, payload?: Record<string, unknown>) => {
+    if (socketRef.current?.connected) {
+      socketRef.current.emit(event, payload || {});
+    }
+  }, []);
+
+  const startPresentation = useCallback(
+    () => emitPresenterEvent(WS_EVENTS.START_PRESENTATION),
+    [emitPresenterEvent]
+  );
+  const pauseSession = useCallback(
+    () => emitPresenterEvent(WS_EVENTS.PAUSE_SESSION),
+    [emitPresenterEvent]
+  );
+  const resumeSession = useCallback(
+    () => emitPresenterEvent(WS_EVENTS.RESUME_SESSION),
+    [emitPresenterEvent]
+  );
+  const endSession = useCallback(
+    () => emitPresenterEvent(WS_EVENTS.END_SESSION),
+    [emitPresenterEvent]
+  );
+  const nextQuestion = useCallback(
+    () => emitPresenterEvent(WS_EVENTS.NEXT_QUESTION),
+    [emitPresenterEvent]
+  );
+  const previousQuestion = useCallback(
+    () => emitPresenterEvent(WS_EVENTS.PREVIOUS_QUESTION),
+    [emitPresenterEvent]
+  );
+  const goToQuestion = useCallback(
+    (questionIndex: number) => emitPresenterEvent(WS_EVENTS.GO_TO_QUESTION, { questionIndex }),
+    [emitPresenterEvent]
+  );
+
+  return {
+    connectionStatus,
+    connectionError,
+    stateSync,
+    notifications,
+    latencyMs,
+    startPresentation,
+    pauseSession,
+    resumeSession,
+    endSession,
+    nextQuestion,
+    previousQuestion,
+    goToQuestion,
+  };
+}

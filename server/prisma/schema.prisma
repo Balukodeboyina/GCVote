@@ -81,9 +81,10 @@ model LiveSession {
   presentation   Presentation         @relation(fields: [presentationId], references: [id], onDelete: Cascade)
   presenterId    String               @map("presenter_id")
   presenter      User                 @relation(fields: [presenterId], references: [id], onDelete: Cascade)
-  sessionCode    String               @unique @map("session_code")
-  status         String               @default("WAITING") // WAITING, ACTIVE, PAUSED, ENDED
-  startedAt      DateTime?            @map("started_at")
+  sessionCode          String               @unique @map("session_code")
+  status               String               @default("WAITING") // WAITING, ACTIVE, PAUSED, ENDED
+  currentQuestionIndex Int                  @default(0) @map("current_question_index")
+  startedAt            DateTime?            @map("started_at")
   endedAt        DateTime?            @map("ended_at")
   createdAt      DateTime             @default(now()) @map("created_at")
   updatedAt      DateTime             @updatedAt @map("updated_at")

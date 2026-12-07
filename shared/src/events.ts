@@ -2,57 +2,125 @@
  * PulseVote WebSocket Event Names and Protocol Payloads
  */
 
-import { AggregateResults, SessionState, VoteSubmission } from './types.js';
+import { QuestionDetail, SessionStatus } from './types.js';
 
 export const WS_EVENTS = {
-  // Connection & Handshake
+  // Connection & Heartbeat (shared across / and /live)
   PING: 'pulse:ping',
   PONG: 'pulse:pong',
 
-  // Room Management
-  JOIN_SESSION: 'session:join',
-  LEAVE_SESSION: 'session:leave',
-  SESSION_UPDATED: 'session:updated',
-  SESSION_ENDED: 'session:ended',
-  PARTICIPANT_COUNT_UPDATED: 'session:participant_count',
+  // Connection & Presence Events (Server -> Client)
+  PRESENTER_CONNECTED: 'PRESENTER_CONNECTED',
+  PRESENTER_DISCONNECTED: 'PRESENTER_DISCONNECTED',
+  PARTICIPANT_CONNECTED: 'PARTICIPANT_CONNECTED',
+  PARTICIPANT_DISCONNECTED: 'PARTICIPANT_DISCONNECTED',
+  PARTICIPANT_COUNT_UPDATED: 'PARTICIPANT_COUNT_UPDATED',
 
-  // Slide & Navigation
-  CHANGE_SLIDE: 'slide:change',
-  SLIDE_CHANGED: 'slide:changed',
+  // Session Lifecycle Events (Server -> Client)
+  SESSION_STARTED: 'SESSION_STARTED',
+  SESSION_PAUSED: 'SESSION_PAUSED',
+  SESSION_RESUMED: 'SESSION_RESUMED',
+  SESSION_ENDED: 'SESSION_ENDED',
 
-  // Responses & Voting
-  SUBMIT_VOTE: 'vote:submit',
-  VOTE_ACKNOWLEDGED: 'vote:ack',
-  VOTE_ERROR: 'vote:error',
-  RESULTS_UPDATED: 'results:updated',
+  // Question & State Sync Events (Server -> Client)
+  QUESTION_CHANGED: 'QUESTION_CHANGED',
+  PRESENTATION_STATE_SYNC: 'PRESENTATION_STATE_SYNC',
 
-  // Controls (Presenter)
-  LOCK_RESPONSES: 'control:lock_responses',
-  UNLOCK_RESPONSES: 'control:unlock_responses',
-  RESPONSES_LOCKED_STATE: 'control:responses_locked_state',
+  // Client -> Server Control & Sync Events
+  REQUEST_STATE_SYNC: 'presentation:request_sync',
+  START_PRESENTATION: 'presenter:start_session',
+  PAUSE_SESSION: 'presenter:pause_session',
+  RESUME_SESSION: 'presenter:resume_session',
+  END_SESSION: 'presenter:end_session',
+  NEXT_QUESTION: 'presenter:next_question',
+  PREVIOUS_QUESTION: 'presenter:previous_question',
+  GO_TO_QUESTION: 'presenter:go_to_question',
+
+  // Future Response Infrastructure (v0.4 validation & ack skeleton only)
+  RESPONSE_SUBMIT: 'response:submit',
+  RESPONSE_ACK: 'response:ack',
+  RESPONSE_ERROR: 'response:error',
+
+  // Error Event
+  EVENT_ERROR: 'pulse:error',
 } as const;
 
-export interface JoinSessionPayload {
-  sessionCode: string;
-  participantId?: string;
-  role: 'PRESENTER' | 'PARTICIPANT';
+export interface LiveQuestionPayload {
+  id: string;
+  presentationId: string;
+  type: QuestionDetail['type'];
+  questionText: string;
+  position: number;
+  settings: Record<string, unknown>;
+  options: Array<{
+    id: string;
+    text: string;
+    orderIndex: number;
+  }>;
 }
 
-export interface JoinSessionResult {
-  success: boolean;
-  message?: string;
-  session?: SessionState;
-  participantId?: string;
-}
-
-export interface SlideChangePayload {
+export interface PresentationStateSyncPayload {
   sessionId: string;
-  targetSlideIndex: number;
+  sessionCode: string;
+  presentationId: string;
+  presentationTitle: string;
+  status: SessionStatus;
+  currentQuestionIndex: number;
+  totalQuestions: number;
+  currentQuestion: LiveQuestionPayload | null;
+  connectedParticipants: number;
+  presenterConnected: boolean;
+  timestamp: string;
 }
 
-export interface VoteAckPayload {
+export interface QuestionChangedPayload {
+  sessionId: string;
+  currentQuestionIndex: number;
+  totalQuestions: number;
+  currentQuestion: LiveQuestionPayload | null;
+  timestamp: string;
+}
+
+export interface SessionLifecyclePayload {
+  sessionId: string;
+  sessionCode: string;
+  status: SessionStatus;
+  timestamp: string;
+}
+
+export interface ParticipantPresencePayload {
+  sessionId: string;
+  participantId: string;
+  displayName: string;
+  connectedParticipants: number;
+  timestamp: string;
+}
+
+export interface ParticipantCountPayload {
+  sessionId: string;
+  connectedParticipants: number;
+  timestamp: string;
+}
+
+export interface PresenterPresencePayload {
+  sessionId: string;
+  presenterId: string;
+  presenterName: string;
+  timestamp: string;
+}
+
+export interface ResponseSubmitPayload {
+  sessionId: string;
+  questionId: string;
+  optionIds?: string[];
+  textResponse?: string;
+  ratingValue?: number;
+}
+
+export interface ResponseAckPayload {
   success: boolean;
+  sessionId: string;
   questionId: string;
   timestamp: string;
-  message?: string;
+  message: string;
 }

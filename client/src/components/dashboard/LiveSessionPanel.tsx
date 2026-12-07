@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { LiveSessionSummary, SessionParticipantSummary, SessionStatus } from '@pulsevote/shared';
+import { useLiveSessionSocket } from '../../hooks/useLiveSessionSocket.js';
 import { Card } from '../ui/Card.js';
 import { Button } from '../ui/Button.js';
 import { Badge } from '../ui/Badge.js';
@@ -16,6 +17,11 @@ import {
   RefreshCw,
   Clock,
   AlertCircle,
+  Wifi,
+  WifiOff,
+  ChevronLeft,
+  ChevronRight,
+  Bell,
 } from 'lucide-react';
 
 interface PresentationOption {
@@ -96,14 +102,32 @@ export function LiveSessionPanel({
     fetchActiveSession().finally(() => setLoading(false));
   }, [fetchActiveSession]);
 
-  // Poll participants and session state every 4 seconds while session is open (no WebSockets in v0.3)
+  // Real-time WebSocket connection for active/waiting/paused session
+  const socketAuth = useMemo(() => {
+    if (!session || session.status === 'ENDED' || !token) return null;
+    return {
+      role: 'PRESENTER' as const,
+      token,
+      sessionId: session.id,
+    };
+  }, [session, token]);
+
+  const {
+    connectionStatus,
+    connectionError,
+    stateSync,
+    notifications,
+    latencyMs,
+    nextQuestion,
+    previousQuestion,
+  } = useLiveSessionSocket(socketAuth, Boolean(socketAuth));
+
+  // Refresh participant list when live count changes
   useEffect(() => {
-    if (!session || session.status === 'ENDED') return;
-    const timer = setInterval(() => {
+    if (stateSync?.connectedParticipants !== undefined && session && session.status !== 'ENDED') {
       fetchActiveSession();
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [session, fetchActiveSession]);
+    }
+  }, [stateSync?.connectedParticipants, session, fetchActiveSession]);
 
   const handleStartSession = async () => {
     if (!activePresId) return;
@@ -170,6 +194,12 @@ export function LiveSessionPanel({
     }
   };
 
+  const effectiveStatus: SessionStatus = stateSync?.status || session?.status || 'WAITING';
+  const liveConnectedCount =
+    stateSync?.connectedParticipants !== undefined
+      ? stateSync.connectedParticipants
+      : session?.participantCount ?? 0;
+
   const joinUrl =
     session?.joinUrl ||
     (session ? `${window.location.origin}/join/${session.sessionCode}` : '');
@@ -183,9 +213,37 @@ export function LiveSessionPanel({
             <Radio className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-white">Live Session</h3>
+            <div className="flex items-center gap-2.5">
+              <h3 className="text-lg font-bold text-white">Live Session</h3>
+              {session && session.status !== 'ENDED' && (
+                <Badge
+                  variant={
+                    connectionStatus === 'connected'
+                      ? 'success'
+                      : connectionStatus === 'reconnecting' || connectionStatus === 'connecting'
+                      ? 'warning'
+                      : 'default'
+                  }
+                  className="text-[11px]"
+                >
+                  {connectionStatus === 'connected' ? (
+                    <>
+                      <Wifi className="w-3 h-3" />
+                      Live WS{latencyMs !== null ? ` (${latencyMs}ms)` : ''}
+                    </>
+                  ) : connectionStatus === 'reconnecting' || connectionStatus === 'connecting' ? (
+                    <>Reconnecting...</>
+                  ) : (
+                    <>
+                      <WifiOff className="w-3 h-3" />
+                      Disconnected
+                    </>
+                  )}
+                </Badge>
+              )}
+            </div>
             <p className="text-xs text-slate-400">
-              Start a live room, share the code or QR code, and manage participant access
+              Start a live room, broadcast questions in real time, and monitor connected participants
             </p>
           </div>
         </div>
@@ -211,10 +269,13 @@ export function LiveSessionPanel({
         )}
       </div>
 
-      {error && (
-        <div className="p-3.5 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs flex items-center gap-2">
+      {(error || connectionError) && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs flex items-center gap-2"
+        >
           <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-          <span>{error}</span>
+          <span>{error || connectionError}</span>
         </div>
       )}
 
@@ -249,7 +310,7 @@ export function LiveSessionPanel({
       ) : (
         /* Active / Waiting / Paused / Ended Session Control View */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Column 1: Session Info & Controls */}
+          {/* Column 1: Session Info, Question Controls & Participants */}
           <div className="lg:col-span-2 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-slate-950/70 border border-slate-800/80">
               <div>
@@ -262,20 +323,20 @@ export function LiveSessionPanel({
               </div>
 
               <div className="flex items-center gap-3">
-                <Badge variant={getStatusBadgeVariant(session.status)}>
-                  {session.status}
+                <Badge variant={getStatusBadgeVariant(effectiveStatus)}>
+                  {effectiveStatus}
                 </Badge>
                 <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-200">
                   <Users className="w-3.5 h-3.5 text-brand-400" />
-                  <span className="font-bold">{session.participantCount}</span>
+                  <span className="font-bold">{liveConnectedCount}</span>
                   <span className="text-slate-400">
-                    {session.participantCount === 1 ? 'Participant' : 'Participants'}
+                    {liveConnectedCount === 1 ? 'Connected' : 'Connected'}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Session Code & Controls */}
+            {/* Session Code & Lifecycle Controls */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-950/70 border border-slate-800/80">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -299,7 +360,7 @@ export function LiveSessionPanel({
 
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-2">
-                {session.status === 'WAITING' && (
+                {effectiveStatus === 'WAITING' && (
                   <Button
                     size="sm"
                     variant="primary"
@@ -312,7 +373,7 @@ export function LiveSessionPanel({
                   </Button>
                 )}
 
-                {session.status === 'ACTIVE' && (
+                {effectiveStatus === 'ACTIVE' && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -325,7 +386,7 @@ export function LiveSessionPanel({
                   </Button>
                 )}
 
-                {session.status === 'PAUSED' && (
+                {effectiveStatus === 'PAUSED' && (
                   <Button
                     size="sm"
                     variant="primary"
@@ -338,7 +399,7 @@ export function LiveSessionPanel({
                   </Button>
                 )}
 
-                {session.status !== 'ENDED' ? (
+                {effectiveStatus !== 'ENDED' ? (
                   <Button
                     size="sm"
                     variant="danger"
@@ -363,6 +424,90 @@ export function LiveSessionPanel({
                 )}
               </div>
             </div>
+
+            {/* Live Question Synchronization Controls */}
+            {effectiveStatus !== 'ENDED' && stateSync && (
+              <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Current Question
+                    </span>
+                    <div className="text-xs text-slate-300 mt-0.5 font-medium">
+                      {stateSync.totalQuestions > 0 ? (
+                        <>
+                          Question {stateSync.currentQuestionIndex + 1} of {stateSync.totalQuestions}
+                          {stateSync.currentQuestion && (
+                            <span className="text-brand-300 ml-2">
+                              — {stateSync.currentQuestion.questionText}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-slate-500">
+                          No questions in this presentation yet. Add questions in the editor.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {stateSync.totalQuestions > 0 && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={previousQuestion}
+                        disabled={
+                          connectionStatus !== 'connected' ||
+                          stateSync.currentQuestionIndex <= 0
+                        }
+                        className="text-xs gap-1"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        Prev
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={nextQuestion}
+                        disabled={
+                          connectionStatus !== 'connected' ||
+                          stateSync.currentQuestionIndex >= stateSync.totalQuestions - 1
+                        }
+                        className="text-xs gap-1"
+                      >
+                        Next
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Live Activity Notifications */}
+            {notifications.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-slate-950/50 border border-slate-800/60 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <Bell className="w-3 h-3 text-brand-400" />
+                  <span>Live Activity</span>
+                </div>
+                <div className="space-y-1 max-h-24 overflow-y-auto">
+                  {notifications.map((n) => (
+                    <div key={n.id} className="text-xs text-slate-300 flex items-center justify-between">
+                      <span>{n.message}</span>
+                      <span className="text-[10px] text-slate-500">
+                        {new Date(n.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Participant List */}
             <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-3">
