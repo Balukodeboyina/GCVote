@@ -29,6 +29,22 @@ export interface SubmitResponseResult {
   qnaItem?: QnAItemSummary;
 }
 
+const responseSequenceMap = new Map<string, number>();
+
+export function nextResultSequence(sessionId: string, questionId: string): number {
+  const key = `${sessionId}:${questionId}`;
+  const next = (responseSequenceMap.get(key) ?? 0) + 1;
+  responseSequenceMap.set(key, next);
+  return next;
+}
+
+export function normalizeWordCloudTerm(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^[.,!?;:"'()[\]{}]+|[.,!?;:"'()[\]{}]+$/g, '')
+    .trim();
+}
 // Per-(sessionId, questionId, participantId) in-process mutex to prevent race-condition duplicates
 const submissionLocks = new Map<string, Promise<unknown>>();
 
@@ -311,7 +327,10 @@ export async function submitQuestionResponse(params: {
           400
         );
       }
-      const normalizedWord = sanitized.toLowerCase();
+      const normalizedWord = normalizeWordCloudTerm(sanitized);
+      if (normalizedWord.length === 0) {
+        throw new ResponseValidationError('Word cloud entry cannot be empty.', 400);
+      }
       wordCloudWord = normalizedWord;
       responseDataObj = {
         word: normalizedWord,
@@ -407,6 +426,9 @@ export async function submitQuestionResponse(params: {
         id: created.responseRecord.id,
         questionText: String(responseDataObj.questionText),
         authorName: String(responseDataObj.authorName),
+        upvotesCount: 0,
+        isAnswered: false,
+        isHidden: false,
         createdAt: created.responseRecord.createdAt.toISOString(),
       };
     }
@@ -476,13 +498,21 @@ export async function getParticipantQuestionStatus(
   };
 }
 
+export interface SummaryOptions {
+  includeHidden?: boolean;
+  qnaSort?: 'newest' | 'top';
+  participantId?: string;
+  sequence?: number;
+}
+
 /**
  * Computes an aggregated, privacy-safe summary of responses for a question in a session.
  */
 export async function getQuestionResponseSummary(
   sessionId: string,
   questionId: string,
-  connectedParticipants = 0
+  connectedParticipants = 0,
+  options: SummaryOptions = {}
 ): Promise<QuestionResponseSummary> {
   const question = await prisma.question.findUnique({
     where: { id: questionId },
@@ -526,6 +556,7 @@ export async function getQuestionResponseSummary(
     uniqueRespondents,
     connectedParticipants,
     participationPercentage,
+    sequence: options.sequence ?? nextResultSequence(sessionId, questionId),
     updatedAt: new Date().toISOString(),
   };
 
@@ -599,12 +630,16 @@ export async function getQuestionResponseSummary(
 
     let sum = 0;
     let validCount = 0;
+    let minRating: number | null = null;
+    let maxRating: number | null = null;
     for (const r of responses) {
       try {
         const data = JSON.parse(r.responseData);
         if (typeof data.ratingValue === 'number') {
           sum += data.ratingValue;
           validCount++;
+          if (minRating === null || data.ratingValue < minRating) minRating = data.ratingValue;
+          if (maxRating === null || data.ratingValue > maxRating) maxRating = data.ratingValue;
           distMap.set(data.ratingValue, (distMap.get(data.ratingValue) ?? 0) + 1);
         }
       } catch {
@@ -616,7 +651,14 @@ export async function getQuestionResponseSummary(
       minValue,
       maxValue,
       average: validCount > 0 ? Number((sum / validCount).toFixed(2)) : 0,
-      distribution: Array.from(distMap.entries()).map(([value, count]) => ({ value, count })),
+      minRating,
+      maxRating,
+      totalRatings: validCount,
+      distribution: Array.from(distMap.entries()).map(([value, count]) => ({
+        value,
+        count,
+        percentage: validCount > 0 ? Math.round((count / validCount) * 100) : 0,
+      })),
     };
   } else if (questionType === 'OPEN_TEXT') {
     summary.recentTexts = responses.slice(0, 50).map((r) => {
@@ -650,7 +692,23 @@ export async function getQuestionResponseSummary(
       .sort((a, b) => b.count - a.count)
       .slice(0, 100);
   } else if (questionType === 'Q_AND_A') {
-    summary.qnaQuestions = responses.slice(0, 50).map((r) => {
+    const includeHidden = options.includeHidden ?? true;
+    const filtered = includeHidden ? responses : responses.filter((r) => !r.isHidden);
+
+    let upvotedSet = new Set<string>();
+    if (options.participantId && filtered.length > 0) {
+      const upvotes = await prisma.qnaUpvote.findMany({
+        where: {
+          sessionId,
+          participantId: options.participantId,
+          responseId: { in: filtered.map((r) => r.id) },
+        },
+        select: { responseId: true },
+      });
+      upvotedSet = new Set(upvotes.map((u) => u.responseId));
+    }
+
+    const mapped = filtered.map((r) => {
       let questionText = '';
       let authorName = 'Anonymous';
       try {
@@ -664,10 +722,77 @@ export async function getQuestionResponseSummary(
         id: r.id,
         questionText,
         authorName,
+        upvotesCount: r.upvotesCount,
+        isAnswered: r.isAnswered,
+        isHidden: r.isHidden,
+        ...(options.participantId ? { hasUpvoted: upvotedSet.has(r.id) } : {}),
         createdAt: r.createdAt.toISOString(),
       };
     });
+
+    if (options.qnaSort === 'top') {
+      mapped.sort((a, b) => b.upvotesCount - a.upvotesCount || b.createdAt.localeCompare(a.createdAt));
+    }
+
+    summary.qnaQuestions = mapped.slice(0, 100);
   }
 
   return summary;
+}
+
+/**
+ * Returns paginated, searchable OPEN_TEXT responses for a question in a session.
+ */
+export async function getOpenTextResponsesPage(params: {
+  sessionId: string;
+  questionId: string;
+  page?: number;
+  pageSize?: number;
+  search?: string;
+}) {
+  const page = Math.max(1, params.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 20));
+  const search = params.search?.trim().toLowerCase() || '';
+
+  const allRows = await prisma.questionResponse.findMany({
+    where: {
+      sessionId: params.sessionId,
+      questionId: params.questionId,
+      responseType: 'OPEN_TEXT',
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, responseData: true, createdAt: true },
+  });
+
+  const parsed = allRows.map((r) => {
+    let text = '';
+    try {
+      const data = JSON.parse(r.responseData);
+      text = typeof data.text === 'string' ? data.text : '';
+    } catch {
+      text = '';
+    }
+    return {
+      id: r.id,
+      text,
+      createdAt: r.createdAt.toISOString(),
+    };
+  });
+
+  const filtered = search
+    ? parsed.filter((item) => item.text.toLowerCase().includes(search))
+    : parsed;
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const offset = (safePage - 1) * pageSize;
+
+  return {
+    items: filtered.slice(offset, offset + pageSize),
+    total,
+    page: safePage,
+    pageSize,
+    totalPages,
+  };
 }

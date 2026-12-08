@@ -122,6 +122,8 @@ export function LiveSessionPanel({
     responseSummary,
     nextQuestion,
     previousQuestion,
+    setResultsVisibility,
+    moderateQna,
   } = useLiveSessionSocket(socketAuth, Boolean(socketAuth));
 
   // Refresh participant list when live count changes
@@ -487,7 +489,7 @@ export function LiveSessionPanel({
               </div>
             )}
 
-            {/* Real-Time Response Monitoring Area (v0.5) */}
+            {/* Real-Time Response Monitoring Area (v0.5 & v0.6) */}
             {effectiveStatus !== 'ENDED' && stateSync?.currentQuestion && (
               <ResponseMonitor
                 sessionId={session.id}
@@ -495,6 +497,10 @@ export function LiveSessionPanel({
                 liveSummary={responseSummary}
                 token={token}
                 connectedParticipants={stateSync.connectedParticipants}
+                resultsVisible={stateSync.resultsVisible ?? true}
+                revealAfterVote={stateSync.revealAfterVote ?? false}
+                onSetVisibility={setResultsVisibility}
+                onModerateQna={moderateQna}
               />
             )}
 

@@ -17,6 +17,16 @@ import {
   getSessionResponseSummaryHttp,
   getQuestionResponsesHttp,
 } from '../controllers/responseController.js';
+import {
+  getOpenTextPageHttp,
+  upvoteQnaHttp,
+  moderateQnaHttp,
+  updateVisibilityHttp,
+  getPublicResultsHttp,
+  getSessionHistoryHttp,
+  getHistoricalSessionDetailHttp,
+  exportSessionHttp,
+} from '../controllers/analyticsController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { joinSessionSchema } from '../validation/session.js';
@@ -38,16 +48,26 @@ const responseRateLimiter = createRateLimiter({
   message: 'Too many response submissions. Please wait a moment before trying again.',
 });
 
+// Rate limiter for Q&A upvoting (30 upvotes per minute per IP)
+const upvoteRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: 'Too many upvote requests. Please wait a moment before trying again.',
+});
+
 // Public participant endpoints (no presenter auth required)
 router.get('/code/:sessionCode', joinRateLimiter, lookupSessionByCode);
 router.get('/code/:sessionCode/status', getParticipantSessionStatus);
 router.post('/join', joinRateLimiter, validate(joinSessionSchema), joinSession);
 
-// Participant response endpoints (authenticated via participantToken)
+// Participant response & Q&A endpoints (authenticated via participantToken)
 router.post('/:sessionId/responses', responseRateLimiter, submitResponseHttp);
 router.get('/:sessionId/questions/:questionId/my-status', getMyQuestionStatusHttp);
+router.get('/:sessionId/questions/:questionId/public-results', getPublicResultsHttp);
+router.post('/:sessionId/qna/:responseId/upvote', upvoteRateLimiter, upvoteQnaHttp);
 
-// Presenter session management endpoints (protected)
+// Presenter session history & analytics endpoints (protected)
+router.get('/history', requireAuth, getSessionHistoryHttp);
 router.get('/:sessionId', requireAuth, getSessionById);
 router.post('/:sessionId/activate', requireAuth, activateSession);
 router.post('/:sessionId/pause', requireAuth, pauseSession);
@@ -57,5 +77,10 @@ router.get('/:sessionId/participants', requireAuth, getSessionParticipants);
 router.get('/:sessionId/qr', requireAuth, getSessionQr);
 router.get('/:sessionId/responses/summary', requireAuth, getSessionResponseSummaryHttp);
 router.get('/:sessionId/questions/:questionId/responses', requireAuth, getQuestionResponsesHttp);
+router.get('/:sessionId/questions/:questionId/open-text', requireAuth, getOpenTextPageHttp);
+router.patch('/:sessionId/qna/:responseId/moderate', requireAuth, moderateQnaHttp);
+router.patch('/:sessionId/visibility', requireAuth, updateVisibilityHttp);
+router.get('/:sessionId/results', requireAuth, getHistoricalSessionDetailHttp);
+router.get('/:sessionId/export', requireAuth, exportSessionHttp);
 
 export default router;

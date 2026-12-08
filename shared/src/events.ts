@@ -53,6 +53,19 @@ export const WS_EVENTS = {
   WORD_CLOUD_RESPONSE_RECEIVED: 'WORD_CLOUD_RESPONSE_RECEIVED',
   QNA_QUESTION_RECEIVED: 'QNA_QUESTION_RECEIVED',
 
+  // v0.6 Live Results, Visualization & Q&A Management Events
+  RESULTS_UPDATED: 'RESULTS_UPDATED',
+  CHART_DATA_UPDATED: 'CHART_DATA_UPDATED',
+  RATING_RESULTS_UPDATED: 'RATING_RESULTS_UPDATED',
+  WORD_CLOUD_UPDATED: 'WORD_CLOUD_UPDATED',
+  QNA_QUESTION_UPDATED: 'QNA_QUESTION_UPDATED',
+  QNA_UPVOTE_UPDATED: 'QNA_UPVOTE_UPDATED',
+  QNA_STATUS_UPDATED: 'QNA_STATUS_UPDATED',
+  RESULTS_VISIBILITY_UPDATED: 'RESULTS_VISIBILITY_UPDATED',
+  SET_RESULTS_VISIBILITY: 'presenter:set_results_visibility',
+  QNA_UPVOTE: 'qna:upvote',
+  QNA_MODERATE: 'presenter:qna_moderate',
+
   // Error Event
   EVENT_ERROR: 'pulse:error',
 } as const;
@@ -82,6 +95,8 @@ export interface PresentationStateSyncPayload {
   currentQuestion: LiveQuestionPayload | null;
   connectedParticipants: number;
   presenterConnected: boolean;
+  resultsVisible?: boolean;
+  revealAfterVote?: boolean;
   timestamp: string;
 }
 
@@ -176,5 +191,38 @@ export interface QnAQuestionReceivedPayload {
   questionId: string;
   item: QnAItemSummary;
   totalResponses: number;
+  timestamp: string;
+}
+
+export interface ResultsUpdatedPayload {
+  sessionId: string;
+  questionId: string;
+  questionType: QuestionType;
+  summary: QuestionResponseSummary;
+  sequence: number;
+  timestamp: string;
+}
+
+export interface QnaUpvoteUpdatedPayload {
+  sessionId: string;
+  questionId: string;
+  responseId: string;
+  upvotesCount: number;
+  timestamp: string;
+}
+
+export interface QnaStatusUpdatedPayload {
+  sessionId: string;
+  questionId: string;
+  responseId: string;
+  isAnswered: boolean;
+  isHidden: boolean;
+  timestamp: string;
+}
+
+export interface ResultsVisibilityUpdatedPayload {
+  sessionId: string;
+  resultsVisible: boolean;
+  revealAfterVote: boolean;
   timestamp: string;
 }

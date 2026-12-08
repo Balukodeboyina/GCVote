@@ -5,6 +5,8 @@ import { Badge } from '../ui/Badge.js';
 import { SessionStatus } from '@pulsevote/shared';
 import { useLiveSessionSocket } from '../../hooks/useLiveSessionSocket.js';
 import { ParticipantQuestionForm } from './ParticipantQuestionForm.js';
+import { ChoiceChart, TrueFalseChart, WordCloudChart } from '../dashboard/ResultCharts.js';
+import { ThumbsUp } from 'lucide-react';
 import {
   Users,
   AlertCircle,
@@ -117,11 +119,13 @@ export function ParticipantJoinPage({
     connectionStatus,
     connectionError,
     stateSync,
+    responseSummary,
     participantQuestionStatus,
     responseAck,
     responseError,
     submitResponse,
     clearResponseFeedback,
+    upvoteQna,
   } = useLiveSessionSocket(socketAuth, Boolean(socketAuth));
 
   const effectiveStatus: SessionStatus = stateSync?.status || joined?.status || 'WAITING';
@@ -327,6 +331,73 @@ export function ParticipantJoinPage({
                     onSubmitSocket={submitResponse}
                     onClearFeedback={clearResponseFeedback}
                   />
+
+                  {/* Live Participant Q&A Upvoting & Visible Results (v0.6) */}
+                  {responseSummary && responseSummary.questionId === currentQuestion.id && (
+                    <>
+                      {currentQuestion.type === 'Q_AND_A' &&
+                        responseSummary.qnaQuestions &&
+                        responseSummary.qnaQuestions.filter((q) => !q.isHidden).length > 0 && (
+                          <div className="pt-4 border-t border-slate-800 space-y-2.5">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                              Audience Questions
+                            </h4>
+                            <div className="space-y-2 max-h-52 overflow-y-auto">
+                              {responseSummary.qnaQuestions
+                                .filter((q) => !q.isHidden)
+                                .sort((a, b) => b.upvotesCount - a.upvotesCount)
+                                .map((q) => (
+                                  <div
+                                    key={q.id}
+                                    className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="text-slate-200 break-words">{q.questionText}</p>
+                                      <span className="text-[10px] text-slate-500">
+                                        {q.authorName}
+                                        {q.isAnswered ? ' • Answered' : ''}
+                                      </span>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => upvoteQna(q.id)}
+                                      className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 hover:border-brand-500 text-slate-200 flex items-center gap-1 shrink-0"
+                                    >
+                                      <ThumbsUp className="w-3 h-3 text-brand-400" />
+                                      <span className="font-mono">{q.upvotesCount}</span>
+                                    </button>
+                                  </div>
+                                ))}
+                            </div>
+                          </div>
+                        )}
+
+                      {currentQuestion.type !== 'Q_AND_A' &&
+                        (stateSync?.resultsVisible ||
+                          (stateSync?.revealAfterVote && participantQuestionStatus?.hasSubmitted)) && (
+                          <div className="pt-4 border-t border-slate-800 space-y-2.5">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                              Live Results ({responseSummary.totalResponses})
+                            </h4>
+                            {(currentQuestion.type === 'MULTIPLE_CHOICE' ||
+                              currentQuestion.type === 'POLL') &&
+                              responseSummary.options && (
+                                <ChoiceChart
+                                  options={responseSummary.options}
+                                  totalResponses={responseSummary.totalResponses}
+                                  chartType="horizontal_bar"
+                                />
+                              )}
+                            {currentQuestion.type === 'TRUE_FALSE' && responseSummary.options && (
+                              <TrueFalseChart options={responseSummary.options} />
+                            )}
+                            {currentQuestion.type === 'WORD_CLOUD' && responseSummary.wordCloud && (
+                              <WordCloudChart terms={responseSummary.wordCloud} />
+                            )}
+                          </div>
+                        )}
+                    </>
+                  )}
                 </div>
               ) : (
                 <div className="py-6 text-center space-y-4">

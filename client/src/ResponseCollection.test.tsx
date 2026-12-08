@@ -180,7 +180,7 @@ describe('PulseVote v0.5 Response Collection UI Tests', () => {
     );
 
     expect(screen.getByText('4 responses')).toBeInTheDocument();
-    expect(screen.getByText('80% participation')).toBeInTheDocument();
+    expect(screen.getByText(/80%\s+(participation|response rate)/i)).toBeInTheDocument();
     expect(screen.getByText('3 (75%)')).toBeInTheDocument();
     expect(screen.getByText('1 (25%)')).toBeInTheDocument();
   });

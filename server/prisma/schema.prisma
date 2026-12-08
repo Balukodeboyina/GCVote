@@ -86,6 +86,8 @@ model LiveSession {
   sessionCode          String               @unique @map("session_code")
   status               String               @default("WAITING") // WAITING, ACTIVE, PAUSED, ENDED
   currentQuestionIndex Int                  @default(0) @map("current_question_index")
+  resultsVisible       Boolean              @default(true) @map("results_visible")
+  revealAfterVote      Boolean              @default(false) @map("reveal_after_vote")
   startedAt            DateTime?            @map("started_at")
   endedAt        DateTime?            @map("ended_at")
   createdAt      DateTime             @default(now()) @map("created_at")
@@ -93,6 +95,7 @@ model LiveSession {
   participants      SessionParticipant[]
   responses         Response[]
   questionResponses QuestionResponse[]
+  qnaUpvotes        QnaUpvote[]
   qaQuestions       QAQuestion[]
 
   @@index([presentationId])
@@ -111,6 +114,7 @@ model SessionParticipant {
   joinedAt             DateTime    @default(now()) @map("joined_at")
   lastSeenAt           DateTime           @default(now()) @map("last_seen_at")
   questionResponses    QuestionResponse[]
+  qnaUpvotes           QnaUpvote[]
 
   @@index([sessionId])
   @@index([participantTokenHash])
@@ -158,14 +162,35 @@ model QuestionResponse {
   participant     SessionParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
   responseType    String             @map("response_type")
   responseData    String             @map("response_data")
+  isAnswered      Boolean            @default(false) @map("is_answered")
+  isHidden        Boolean            @default(false) @map("is_hidden")
+  upvotesCount    Int                @default(0) @map("upvotes_count")
   selectedOptions ResponseOption[]
+  qnaUpvotes      QnaUpvote[]
   createdAt       DateTime           @default(now()) @map("created_at")
   updatedAt       DateTime           @updatedAt @map("updated_at")
 
   @@index([sessionId, questionId])
   @@index([sessionId, questionId, participantId])
+  @@index([sessionId, questionId, upvotesCount])
   @@index([participantId])
   @@map("question_responses")
+}
+
+model QnaUpvote {
+  id            String             @id @default(uuid())
+  responseId    String             @map("response_id")
+  response      QuestionResponse   @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  sessionId     String             @map("session_id")
+  session       LiveSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participantId String             @map("participant_id")
+  participant   SessionParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  @@unique([responseId, participantId])
+  @@index([sessionId])
+  @@index([participantId])
+  @@map("qna_upvotes")
 }
 
 model ResponseOption {

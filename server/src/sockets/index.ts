@@ -18,10 +18,18 @@ import {
 } from '../validation/socketEvents.js';
 import {
   getParticipantQuestionStatus,
+  getQuestionResponseSummary,
   ResponseValidationError,
   submitQuestionResponse,
   SubmitResponseResult,
 } from '../services/responseService.js';
+import {
+  moderateQnaQuestion,
+  QnaModerationResult,
+  QnaUpvoteResult,
+  updateSessionVisibility,
+  upvoteQnaQuestion,
+} from '../services/analyticsService.js';
 
 export interface SocketManagerStats {
   activeSockets: number;
@@ -294,6 +302,28 @@ export class SocketManager {
             );
             socket.emit(WS_EVENTS.QUESTION_RESPONSE_STATUS, pStatus);
           }
+          if (
+            syncPayload.currentQuestion &&
+            (role === 'PRESENTER' || syncPayload.resultsVisible)
+          ) {
+            const summary = await getQuestionResponseSummary(
+              sessionId,
+              syncPayload.currentQuestion.id,
+              syncPayload.connectedParticipants,
+              {
+                includeHidden: role === 'PRESENTER',
+                participantId: role === 'PARTICIPANT' ? socket.data.participantId : undefined,
+              }
+            );
+            socket.emit(WS_EVENTS.RESULTS_UPDATED, {
+              sessionId,
+              questionId: syncPayload.currentQuestion.id,
+              questionType: syncPayload.currentQuestion.type,
+              summary,
+              sequence: summary.sequence ?? 1,
+              timestamp: new Date().toISOString(),
+            });
+          }
         }
       } catch (err) {
         console.error('[Socket Initial Sync Error]:', err instanceof Error ? err.message : 'Error');
@@ -334,6 +364,32 @@ export class SocketManager {
                 socket.data.participantId
               );
               socket.emit(WS_EVENTS.QUESTION_RESPONSE_STATUS, pStatus);
+            } catch {
+              // ignore
+            }
+          }
+          if (
+            syncPayload.currentQuestion &&
+            (role === 'PRESENTER' || syncPayload.resultsVisible)
+          ) {
+            try {
+              const summary = await getQuestionResponseSummary(
+                sessionId,
+                syncPayload.currentQuestion.id,
+                syncPayload.connectedParticipants,
+                {
+                  includeHidden: role === 'PRESENTER',
+                  participantId: role === 'PARTICIPANT' ? socket.data.participantId : undefined,
+                }
+              );
+              socket.emit(WS_EVENTS.RESULTS_UPDATED, {
+                sessionId,
+                questionId: syncPayload.currentQuestion.id,
+                questionType: syncPayload.currentQuestion.type,
+                summary,
+                sequence: summary.sequence ?? 1,
+                timestamp: new Date().toISOString(),
+              });
             } catch {
               // ignore
             }
@@ -450,6 +506,99 @@ export class SocketManager {
             error: 'Failed to submit response.',
             timestamp: new Date().toISOString(),
           });
+        }
+      });
+
+      // v0.6 Q&A Upvote (Participant)
+      socket.on(WS_EVENTS.QNA_UPVOTE, async (rawPayload: unknown) => {
+        if (!this.checkSocketRateLimit(socket)) return;
+        if (socket.data.role !== 'PARTICIPANT' || !socket.data.participantId) {
+          this.emitSocketError(socket, 'Only participants can upvote Q&A questions.');
+          return;
+        }
+        const responseId =
+          typeof (rawPayload as { responseId?: unknown })?.responseId === 'string'
+            ? (rawPayload as { responseId: string }).responseId
+            : '';
+        if (!responseId) {
+          this.emitSocketError(socket, 'responseId is required.');
+          return;
+        }
+        try {
+          const result = await upvoteQnaQuestion({
+            sessionId,
+            responseId,
+            participantId: socket.data.participantId as string,
+          });
+          this.broadcastQnaUpvote(result);
+        } catch (err) {
+          if (err instanceof ResponseValidationError) {
+            this.emitSocketError(socket, err.message);
+            return;
+          }
+          this.emitSocketError(socket, 'Failed to upvote Q&A question.');
+        }
+      });
+
+      // v0.6 Q&A Moderation (Presenter)
+      socket.on(WS_EVENTS.QNA_MODERATE, async (rawPayload: unknown) => {
+        if (!this.checkSocketRateLimit(socket)) return;
+        if (socket.data.role !== 'PRESENTER' || !socket.data.userId) {
+          this.emitSocketError(socket, 'Forbidden: Only presenters can moderate Q&A.');
+          return;
+        }
+        const body = (rawPayload || {}) as {
+          responseId?: string;
+          isAnswered?: boolean;
+          isHidden?: boolean;
+        };
+        if (typeof body.responseId !== 'string') {
+          this.emitSocketError(socket, 'responseId is required.');
+          return;
+        }
+        try {
+          const result = await moderateQnaQuestion({
+            sessionId,
+            responseId: body.responseId,
+            presenterId: socket.data.userId as string,
+            isAnswered: body.isAnswered,
+            isHidden: body.isHidden,
+          });
+          this.broadcastQnaStatus(result);
+        } catch (err) {
+          if (err instanceof ResponseValidationError) {
+            this.emitSocketError(socket, err.message);
+            return;
+          }
+          this.emitSocketError(socket, 'Failed to moderate Q&A question.');
+        }
+      });
+
+      // v0.6 Presenter Result Visibility Control
+      socket.on(WS_EVENTS.SET_RESULTS_VISIBILITY, async (rawPayload: unknown) => {
+        if (!this.checkSocketRateLimit(socket)) return;
+        if (socket.data.role !== 'PRESENTER' || !socket.data.userId) {
+          this.emitSocketError(socket, 'Forbidden: Only presenters can control result visibility.');
+          return;
+        }
+        const body = (rawPayload || {}) as {
+          resultsVisible?: boolean;
+          revealAfterVote?: boolean;
+        };
+        try {
+          const updated = await updateSessionVisibility({
+            sessionId,
+            presenterId: socket.data.userId as string,
+            resultsVisible: body.resultsVisible,
+            revealAfterVote: body.revealAfterVote,
+          });
+          this.broadcastResultsVisibility(sessionId, updated);
+        } catch (err) {
+          if (err instanceof ResponseValidationError) {
+            this.emitSocketError(socket, err.message);
+            return;
+          }
+          this.emitSocketError(socket, 'Failed to update result visibility.');
         }
       });
 
@@ -785,6 +934,8 @@ export class SocketManager {
       currentQuestion: currentQ,
       connectedParticipants: tracker?.participantSockets.size ?? 0,
       presenterConnected: (tracker?.presenterSockets.size ?? 0) > 0,
+      resultsVisible: session.resultsVisible,
+      revealAfterVote: session.revealAfterVote,
       timestamp: new Date().toISOString(),
     };
   }
@@ -846,6 +997,31 @@ export class SocketManager {
       timestamp,
     });
 
+    const resultsPayload = {
+      sessionId: result.sessionId,
+      questionId: result.questionId,
+      questionType: result.questionType,
+      summary: result.summary,
+      sequence: result.summary.sequence ?? 1,
+      timestamp,
+    };
+
+    this.liveNs.to(roomName).emit(WS_EVENTS.RESULTS_UPDATED, resultsPayload);
+
+    if (
+      result.questionType === 'MULTIPLE_CHOICE' ||
+      result.questionType === 'POLL' ||
+      result.questionType === 'TRUE_FALSE'
+    ) {
+      this.liveNs.to(roomName).emit(WS_EVENTS.CHART_DATA_UPDATED, resultsPayload);
+    } else if (result.questionType === 'RATING') {
+      this.liveNs.to(roomName).emit(WS_EVENTS.RATING_RESULTS_UPDATED, resultsPayload);
+    } else if (result.questionType === 'WORD_CLOUD') {
+      this.liveNs.to(roomName).emit(WS_EVENTS.WORD_CLOUD_UPDATED, resultsPayload);
+    } else if (result.questionType === 'Q_AND_A') {
+      this.liveNs.to(roomName).emit(WS_EVENTS.QNA_QUESTION_UPDATED, resultsPayload);
+    }
+
     if (result.questionType === 'WORD_CLOUD' && result.wordCloudWord) {
       this.liveNs.to(roomName).emit(WS_EVENTS.WORD_CLOUD_RESPONSE_RECEIVED, {
         sessionId: result.sessionId,
@@ -875,6 +1051,47 @@ export class SocketManager {
         }
       }
     }
+  }
+
+  public broadcastQnaUpvote(result: QnaUpvoteResult): void {
+    if (!this.liveNs) return;
+    const roomName = getSessionRoom(result.sessionId);
+    const timestamp = new Date().toISOString();
+    this.liveNs.to(roomName).emit(WS_EVENTS.QNA_UPVOTE_UPDATED, {
+      ...result,
+      timestamp,
+    });
+    this.liveNs.to(roomName).emit(WS_EVENTS.QNA_QUESTION_UPDATED, {
+      ...result,
+      timestamp,
+    });
+  }
+
+  public broadcastQnaStatus(result: QnaModerationResult): void {
+    if (!this.liveNs) return;
+    const roomName = getSessionRoom(result.sessionId);
+    const timestamp = new Date().toISOString();
+    this.liveNs.to(roomName).emit(WS_EVENTS.QNA_STATUS_UPDATED, {
+      ...result,
+      timestamp,
+    });
+    this.liveNs.to(roomName).emit(WS_EVENTS.QNA_QUESTION_UPDATED, {
+      ...result,
+      timestamp,
+    });
+  }
+
+  public broadcastResultsVisibility(
+    sessionId: string,
+    state: { resultsVisible: boolean; revealAfterVote: boolean }
+  ): void {
+    if (!this.liveNs) return;
+    const roomName = getSessionRoom(sessionId);
+    this.liveNs.to(roomName).emit(WS_EVENTS.RESULTS_VISIBILITY_UPDATED, {
+      sessionId,
+      ...state,
+      timestamp: new Date().toISOString(),
+    });
   }
 
   public getConnectedParticipantCount(sessionId: string): number {

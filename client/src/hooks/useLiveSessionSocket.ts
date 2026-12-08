@@ -15,6 +15,10 @@ import {
   ResponseCountUpdatedPayload,
   WordCloudResponseReceivedPayload,
   QnAQuestionReceivedPayload,
+  ResultsUpdatedPayload,
+  QnaUpvoteUpdatedPayload,
+  QnaStatusUpdatedPayload,
+  ResultsVisibilityUpdatedPayload,
 } from '@pulsevote/shared';
 
 export type LiveConnectionStatus =
@@ -265,6 +269,69 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
       // Summary is already updated via RESPONSE_SUBMITTED
     });
 
+    const handleResultsUpdate = (payload: ResultsUpdatedPayload) => {
+      if (!payload?.summary) return;
+      setResponseSummary((prev) => {
+        if (
+          prev &&
+          prev.questionId === payload.questionId &&
+          typeof prev.sequence === 'number' &&
+          typeof payload.sequence === 'number' &&
+          payload.sequence < prev.sequence
+        ) {
+          return prev; // Discard stale update
+        }
+        return payload.summary;
+      });
+    };
+
+    socket.on(WS_EVENTS.RESULTS_UPDATED, handleResultsUpdate);
+    socket.on(WS_EVENTS.CHART_DATA_UPDATED, handleResultsUpdate);
+    socket.on(WS_EVENTS.RATING_RESULTS_UPDATED, handleResultsUpdate);
+    socket.on(WS_EVENTS.WORD_CLOUD_UPDATED, handleResultsUpdate);
+
+    socket.on(WS_EVENTS.QNA_UPVOTE_UPDATED, (payload: QnaUpvoteUpdatedPayload) => {
+      setResponseSummary((prev) => {
+        if (!prev || prev.questionId !== payload.questionId || !prev.qnaQuestions) {
+          return prev;
+        }
+        return {
+          ...prev,
+          qnaQuestions: prev.qnaQuestions.map((q) =>
+            q.id === payload.responseId ? { ...q, upvotesCount: payload.upvotesCount } : q
+          ),
+        };
+      });
+    });
+
+    socket.on(WS_EVENTS.QNA_STATUS_UPDATED, (payload: QnaStatusUpdatedPayload) => {
+      setResponseSummary((prev) => {
+        if (!prev || prev.questionId !== payload.questionId || !prev.qnaQuestions) {
+          return prev;
+        }
+        return {
+          ...prev,
+          qnaQuestions: prev.qnaQuestions.map((q) =>
+            q.id === payload.responseId
+              ? { ...q, isAnswered: payload.isAnswered, isHidden: payload.isHidden }
+              : q
+          ),
+        };
+      });
+    });
+
+    socket.on(WS_EVENTS.RESULTS_VISIBILITY_UPDATED, (payload: ResultsVisibilityUpdatedPayload) => {
+      setStateSync((prev) =>
+        prev
+          ? {
+              ...prev,
+              resultsVisible: payload.resultsVisible,
+              revealAfterVote: payload.revealAfterVote,
+            }
+          : prev
+      );
+    });
+
     const heartbeatInterval = setInterval(sendHeartbeat, 20000);
 
     return () => {
@@ -324,6 +391,30 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     setResponseError(null);
   }, []);
 
+  const setResultsVisibility = useCallback(
+    (resultsVisible: boolean, revealAfterVote?: boolean) =>
+      emitPresenterEvent(WS_EVENTS.SET_RESULTS_VISIBILITY, {
+        resultsVisible,
+        ...(typeof revealAfterVote === 'boolean' ? { revealAfterVote } : {}),
+      }),
+    [emitPresenterEvent]
+  );
+
+  const upvoteQna = useCallback((responseId: string) => {
+    if (socketRef.current?.connected) {
+      socketRef.current.emit(WS_EVENTS.QNA_UPVOTE, { responseId });
+      return true;
+    }
+    return false;
+  }, []);
+
+  const moderateQna = useCallback(
+    (responseId: string, update: { isAnswered?: boolean; isHidden?: boolean }) => {
+      emitPresenterEvent(WS_EVENTS.QNA_MODERATE, { responseId, ...update });
+    },
+    [emitPresenterEvent]
+  );
+
   return {
     connectionStatus,
     connectionError,
@@ -343,5 +434,8 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     goToQuestion,
     submitResponse,
     clearResponseFeedback,
+    setResultsVisibility,
+    upvoteQna,
+    moderateQna,
   };
 }

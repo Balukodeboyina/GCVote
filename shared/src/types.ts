@@ -122,6 +122,8 @@ export interface LiveSessionSummary {
   createdAt: string;
   updatedAt: string;
   participantCount: number;
+  resultsVisible?: boolean;
+  revealAfterVote?: boolean;
   joinUrl?: string;
   qrCodeDataUrl?: string;
 }
@@ -148,6 +150,8 @@ export interface AggregateResults {
   items: AggregateResultItem[];
 }
 
+export type ChartType = 'horizontal_bar' | 'vertical_bar' | 'pie' | 'donut';
+
 export interface OptionVoteSummary {
   optionId: string;
   text: string;
@@ -159,6 +163,7 @@ export interface OptionVoteSummary {
 export interface RatingDistributionItem {
   value: number;
   count: number;
+  percentage?: number;
 }
 
 export interface TextResponseItem {
@@ -176,6 +181,10 @@ export interface QnAItemSummary {
   id: string;
   questionText: string;
   authorName: string;
+  upvotesCount: number;
+  isAnswered: boolean;
+  isHidden: boolean;
+  hasUpvoted?: boolean;
   createdAt: string;
 }
 
@@ -192,12 +201,45 @@ export interface QuestionResponseSummary {
     minValue: number;
     maxValue: number;
     average: number;
+    minRating?: number | null;
+    maxRating?: number | null;
+    totalRatings?: number;
     distribution: RatingDistributionItem[];
   };
   recentTexts?: TextResponseItem[];
   wordCloud?: WordCloudTermSummary[];
   qnaQuestions?: QnAItemSummary[];
+  sequence?: number;
   updatedAt: string;
+}
+
+export interface OpenTextPageResult {
+  items: TextResponseItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface ResultVisibilityState {
+  resultsVisible: boolean;
+  revealAfterVote: boolean;
+}
+
+export interface HistoricalQuestionResult {
+  id: string;
+  type: QuestionType;
+  questionText: string;
+  position: number;
+  summary: QuestionResponseSummary;
+}
+
+export interface HistoricalSessionDetail {
+  session: LiveSessionSummary & {
+    presentationTitle: string;
+    totalResponses: number;
+  };
+  questions: HistoricalQuestionResult[];
 }
 
 export interface ParticipantQuestionStatus {

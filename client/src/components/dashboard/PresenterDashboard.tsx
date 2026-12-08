@@ -6,6 +6,7 @@ import { Badge } from '../ui/Badge.js';
 import { PresentationModal, PresentationData } from './PresentationModal.js';
 import { DeleteConfirmModal } from './DeleteConfirmModal.js';
 import { LiveSessionPanel } from './LiveSessionPanel.js';
+import { SessionHistoryPanel } from './SessionHistoryPanel.js';
 import { PresentationEditor } from '../editor/PresentationEditor.js';
 import {
   Plus,
@@ -288,6 +289,9 @@ export function PresenterDashboard() {
         onSelectPresentation={(id) => setLiveSessionPresentationId(id)}
         token={token}
       />
+
+      {/* Completed Session History & Exports (v0.6) */}
+      <SessionHistoryPanel token={token} />
 
       {/* Recent Presentations Section */}
       <div className="space-y-4">
