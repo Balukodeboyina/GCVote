@@ -65,6 +65,7 @@ describe('PulseVote v0.4 Real-Time Engine Tests', () => {
   let presAId: string;
   let presBId: string;
   let questionIdsA: string[] = [];
+  let question1OptionId: string;
   let sessionAId: string;
   let sessionACode: string;
   let sessionBId: string;
@@ -134,6 +135,9 @@ describe('PulseVote v0.4 Real-Time Engine Tests', () => {
           ],
         });
       questionIdsA.push(qRes.body.question.id);
+      if (i === 1) {
+        question1OptionId = qRes.body.question.options[0].id;
+      }
     }
 
     // Start Session A (WAITING) and Session B (ACTIVE)
@@ -421,7 +425,7 @@ describe('PulseVote v0.4 Real-Time Engine Tests', () => {
       const invalidIndex = await invalidIndexPromise;
       expect(invalidIndex.error).toContain('out of bounds');
 
-      // Participant sends valid RESPONSE_SUBMIT -> RESPONSE_ACK (v0.4 validation skeleton)
+      // Participant sends valid RESPONSE_SUBMIT -> RESPONSE_ACK
       const ackPromise = waitForEvent<{ success: boolean; questionId: string }>(
         p1Socket,
         WS_EVENTS.RESPONSE_ACK
@@ -429,7 +433,7 @@ describe('PulseVote v0.4 Real-Time Engine Tests', () => {
       p1Socket.emit(WS_EVENTS.RESPONSE_SUBMIT, {
         sessionId: sessionAId,
         questionId: questionIdsA[1],
-        textResponse: 'Sample validated payload',
+        optionIds: [question1OptionId],
       });
       const ack = await ackPromise;
       expect(ack.success).toBe(true);

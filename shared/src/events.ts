@@ -2,7 +2,14 @@
  * PulseVote WebSocket Event Names and Protocol Payloads
  */
 
-import { QuestionDetail, SessionStatus } from './types.js';
+import {
+  ParticipantQuestionStatus,
+  QnAItemSummary,
+  QuestionDetail,
+  QuestionResponseSummary,
+  QuestionType,
+  SessionStatus,
+} from './types.js';
 
 export const WS_EVENTS = {
   // Connection & Heartbeat (shared across / and /live)
@@ -36,10 +43,15 @@ export const WS_EVENTS = {
   PREVIOUS_QUESTION: 'presenter:previous_question',
   GO_TO_QUESTION: 'presenter:go_to_question',
 
-  // Future Response Infrastructure (v0.4 validation & ack skeleton only)
+  // Response Collection & Live Voting Events
   RESPONSE_SUBMIT: 'response:submit',
   RESPONSE_ACK: 'response:ack',
   RESPONSE_ERROR: 'response:error',
+  RESPONSE_SUBMITTED: 'RESPONSE_SUBMITTED',
+  RESPONSE_COUNT_UPDATED: 'RESPONSE_COUNT_UPDATED',
+  QUESTION_RESPONSE_STATUS: 'QUESTION_RESPONSE_STATUS',
+  WORD_CLOUD_RESPONSE_RECEIVED: 'WORD_CLOUD_RESPONSE_RECEIVED',
+  QNA_QUESTION_RECEIVED: 'QNA_QUESTION_RECEIVED',
 
   // Error Event
   EVENT_ERROR: 'pulse:error',
@@ -113,14 +125,56 @@ export interface ResponseSubmitPayload {
   sessionId: string;
   questionId: string;
   optionIds?: string[];
+  booleanValue?: boolean;
   textResponse?: string;
   ratingValue?: number;
+  isAnonymous?: boolean;
 }
 
 export interface ResponseAckPayload {
   success: boolean;
+  responseId?: string;
   sessionId: string;
   questionId: string;
   timestamp: string;
   message: string;
+  participantStatus?: ParticipantQuestionStatus;
+}
+
+export interface ResponseSubmittedEventPayload {
+  sessionId: string;
+  questionId: string;
+  questionType: QuestionType;
+  totalResponses: number;
+  uniqueRespondents: number;
+  connectedParticipants: number;
+  participationPercentage: number;
+  summary: QuestionResponseSummary;
+  timestamp: string;
+}
+
+export interface ResponseCountUpdatedPayload {
+  sessionId: string;
+  questionId: string;
+  totalResponses: number;
+  uniqueRespondents: number;
+  connectedParticipants: number;
+  participationPercentage: number;
+  timestamp: string;
+}
+
+export interface WordCloudResponseReceivedPayload {
+  sessionId: string;
+  questionId: string;
+  word: string;
+  totalResponses: number;
+  timestamp: string;
+}
+
+export interface QnAQuestionReceivedPayload {
+  sessionId: string;
+  questionId: string;
+  item: QnAItemSummary;
+  totalResponses: number;
+  timestamp: string;
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { LiveSessionSummary, SessionParticipantSummary, SessionStatus } from '@pulsevote/shared';
 import { useLiveSessionSocket } from '../../hooks/useLiveSessionSocket.js';
+import { ResponseMonitor } from './ResponseMonitor.js';
 import { Card } from '../ui/Card.js';
 import { Button } from '../ui/Button.js';
 import { Badge } from '../ui/Badge.js';
@@ -118,6 +119,7 @@ export function LiveSessionPanel({
     stateSync,
     notifications,
     latencyMs,
+    responseSummary,
     nextQuestion,
     previousQuestion,
   } = useLiveSessionSocket(socketAuth, Boolean(socketAuth));
@@ -483,6 +485,17 @@ export function LiveSessionPanel({
                   )}
                 </div>
               </div>
+            )}
+
+            {/* Real-Time Response Monitoring Area (v0.5) */}
+            {effectiveStatus !== 'ENDED' && stateSync?.currentQuestion && (
+              <ResponseMonitor
+                sessionId={session.id}
+                currentQuestion={stateSync.currentQuestion}
+                liveSummary={responseSummary}
+                token={token}
+                connectedParticipants={stateSync.connectedParticipants}
+              />
             )}
 
             {/* Live Activity Notifications */}

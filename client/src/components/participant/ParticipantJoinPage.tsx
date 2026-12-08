@@ -4,6 +4,7 @@ import { Button } from '../ui/Button.js';
 import { Badge } from '../ui/Badge.js';
 import { SessionStatus } from '@pulsevote/shared';
 import { useLiveSessionSocket } from '../../hooks/useLiveSessionSocket.js';
+import { ParticipantQuestionForm } from './ParticipantQuestionForm.js';
 import {
   Users,
   AlertCircle,
@@ -16,7 +17,6 @@ import {
   QrCode,
   Wifi,
   WifiOff,
-  Circle,
 } from 'lucide-react';
 
 interface JoinedState {
@@ -113,10 +113,16 @@ export function ParticipantJoinPage({
     };
   }, [joined]);
 
-  const { connectionStatus, connectionError, stateSync } = useLiveSessionSocket(
-    socketAuth,
-    Boolean(socketAuth)
-  );
+  const {
+    connectionStatus,
+    connectionError,
+    stateSync,
+    participantQuestionStatus,
+    responseAck,
+    responseError,
+    submitResponse,
+    clearResponseFeedback,
+  } = useLiveSessionSocket(socketAuth, Boolean(socketAuth));
 
   const effectiveStatus: SessionStatus = stateSync?.status || joined?.status || 'WAITING';
   const effectiveTitle = stateSync?.presentationTitle || joined?.presentationTitle || '';
@@ -310,26 +316,17 @@ export function ParticipantJoinPage({
                     {currentQuestion.questionText}
                   </h3>
 
-                  {currentQuestion.options && currentQuestion.options.length > 0 ? (
-                    <div className="space-y-2">
-                      {currentQuestion.options.map((opt) => (
-                        <div
-                          key={opt.id}
-                          className="p-3 rounded-xl border border-slate-800 bg-slate-950/80 text-sm text-slate-200 flex items-center justify-between"
-                        >
-                          <span>{opt.text}</span>
-                          <Circle className="w-4 h-4 text-slate-600" />
-                        </div>
-                      ))}
-                      <p className="text-[11px] text-slate-500 text-center pt-1">
-                        Live response submission activates in v0.5.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/70 text-xs text-slate-400 text-center">
-                      Interactive {currentQuestion.type.toLowerCase().replace('_', ' ')} view synchronized.
-                    </div>
-                  )}
+                  <ParticipantQuestionForm
+                    sessionId={joined.sessionId}
+                    participantToken={joined.participantToken}
+                    question={currentQuestion}
+                    connectionStatus={connectionStatus}
+                    participantStatus={participantQuestionStatus}
+                    responseAck={responseAck}
+                    responseError={responseError}
+                    onSubmitSocket={submitResponse}
+                    onClearFeedback={clearResponseFeedback}
+                  />
                 </div>
               ) : (
                 <div className="py-6 text-center space-y-4">

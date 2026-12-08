@@ -24,6 +24,8 @@ lerna-debug.log*
 # Database
 dev.db
 dev.db-journal
+dev.db-shm
+dev.db-wal
 *.sqlite
 *.sqlite3
 

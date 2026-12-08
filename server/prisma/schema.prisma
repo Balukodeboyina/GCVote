@@ -53,9 +53,10 @@ model Question {
   questionText   String
   position       Int          @default(0)
   settings       String       @default("{}")
-  options        Option[]
-  responses      Response[]
-  createdAt      DateTime     @default(now())
+  options           Option[]
+  responses         Response[]
+  questionResponses QuestionResponse[]
+  createdAt         DateTime           @default(now())
   updatedAt      DateTime     @updatedAt
 
   @@index([presentationId])
@@ -68,9 +69,10 @@ model Option {
   question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
   text       String
   isCorrect  Boolean    @default(false)
-  orderIndex Int        @default(0)
-  responses  Response[]
-  createdAt  DateTime   @default(now())
+  orderIndex      Int              @default(0)
+  responses       Response[]
+  responseOptions ResponseOption[]
+  createdAt       DateTime         @default(now())
 
   @@index([questionId])
 }
@@ -88,9 +90,10 @@ model LiveSession {
   endedAt        DateTime?            @map("ended_at")
   createdAt      DateTime             @default(now()) @map("created_at")
   updatedAt      DateTime             @updatedAt @map("updated_at")
-  participants   SessionParticipant[]
-  responses      Response[]
-  qaQuestions    QAQuestion[]
+  participants      SessionParticipant[]
+  responses         Response[]
+  questionResponses QuestionResponse[]
+  qaQuestions       QAQuestion[]
 
   @@index([presentationId])
   @@index([presenterId])
@@ -106,7 +109,8 @@ model SessionParticipant {
   displayName          String      @map("display_name")
   participantTokenHash String      @unique @map("participant_token_hash")
   joinedAt             DateTime    @default(now()) @map("joined_at")
-  lastSeenAt           DateTime    @default(now()) @map("last_seen_at")
+  lastSeenAt           DateTime           @default(now()) @map("last_seen_at")
+  questionResponses    QuestionResponse[]
 
   @@index([sessionId])
   @@index([participantTokenHash])
@@ -142,4 +146,37 @@ model QAQuestion {
   createdAt     DateTime    @default(now())
 
   @@index([sessionId])
+}
+
+model QuestionResponse {
+  id              String             @id @default(uuid())
+  sessionId       String             @map("session_id")
+  session         LiveSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionId      String             @map("question_id")
+  question        Question           @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  participantId   String             @map("participant_id")
+  participant     SessionParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  responseType    String             @map("response_type")
+  responseData    String             @map("response_data")
+  selectedOptions ResponseOption[]
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  @@index([sessionId, questionId])
+  @@index([sessionId, questionId, participantId])
+  @@index([participantId])
+  @@map("question_responses")
+}
+
+model ResponseOption {
+  id         String           @id @default(uuid())
+  responseId String           @map("response_id")
+  response   QuestionResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  optionId   String           @map("option_id")
+  option     Option           @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  @@unique([responseId, optionId])
+  @@index([optionId])
+  @@map("response_options")
 }

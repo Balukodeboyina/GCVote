@@ -19,16 +19,19 @@ export const responseSubmitPayloadSchema = z
   .object({
     sessionId: z.string().uuid('Invalid sessionId.'),
     questionId: z.string().uuid('Invalid questionId.'),
-    optionIds: z.array(z.string().uuid()).max(20).optional(),
-    textResponse: z.string().trim().min(1).max(1000).optional(),
-    ratingValue: z.number().int().min(1).max(10).optional(),
+    optionIds: z.array(z.string().uuid('Invalid optionId.')).max(20).optional(),
+    booleanValue: z.boolean().optional(),
+    textResponse: z.string().max(2000, 'Response text is too long.').optional(),
+    ratingValue: z.number().optional(),
+    isAnonymous: z.boolean().optional(),
   })
   .refine(
     (data) =>
-      (data.optionIds && data.optionIds.length > 0) ||
+      (data.optionIds !== undefined && data.optionIds.length > 0) ||
+      data.booleanValue !== undefined ||
       data.textResponse !== undefined ||
       data.ratingValue !== undefined,
     {
-      message: 'Response must include optionIds, textResponse, or ratingValue.',
+      message: 'Response must include optionIds, booleanValue, textResponse, or ratingValue.',
     }
   );

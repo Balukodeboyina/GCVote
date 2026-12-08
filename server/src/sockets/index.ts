@@ -16,6 +16,12 @@ import {
   presenterControlPayloadSchema,
   responseSubmitPayloadSchema,
 } from '../validation/socketEvents.js';
+import {
+  getParticipantQuestionStatus,
+  ResponseValidationError,
+  submitQuestionResponse,
+  SubmitResponseResult,
+} from '../services/responseService.js';
 
 export interface SocketManagerStats {
   activeSockets: number;
@@ -276,6 +282,18 @@ export class SocketManager {
         const syncPayload = await this.buildStateSyncPayload(sessionId);
         if (syncPayload) {
           socket.emit(WS_EVENTS.PRESENTATION_STATE_SYNC, syncPayload);
+          if (
+            role === 'PARTICIPANT' &&
+            socket.data.participantId &&
+            syncPayload.currentQuestion
+          ) {
+            const pStatus = await getParticipantQuestionStatus(
+              sessionId,
+              syncPayload.currentQuestion.id,
+              socket.data.participantId
+            );
+            socket.emit(WS_EVENTS.QUESTION_RESPONSE_STATUS, pStatus);
+          }
         }
       } catch (err) {
         console.error('[Socket Initial Sync Error]:', err instanceof Error ? err.message : 'Error');
@@ -304,6 +322,22 @@ export class SocketManager {
         const syncPayload = await this.buildStateSyncPayload(sessionId);
         if (syncPayload) {
           socket.emit(WS_EVENTS.PRESENTATION_STATE_SYNC, syncPayload);
+          if (
+            role === 'PARTICIPANT' &&
+            socket.data.participantId &&
+            syncPayload.currentQuestion
+          ) {
+            try {
+              const pStatus = await getParticipantQuestionStatus(
+                sessionId,
+                syncPayload.currentQuestion.id,
+                socket.data.participantId
+              );
+              socket.emit(WS_EVENTS.QUESTION_RESPONSE_STATUS, pStatus);
+            } catch {
+              // ignore
+            }
+          }
         }
       });
 
@@ -363,10 +397,10 @@ export class SocketManager {
         await this.handleSetQuestionIndex(socket, sessionId, parsed.data.questionIndex);
       });
 
-      // Future Response Infrastructure (v0.4 validation & ack only, no storage/scoring)
+      // Response Collection & Live Voting (v0.5)
       socket.on(WS_EVENTS.RESPONSE_SUBMIT, async (rawPayload: unknown) => {
         if (!this.checkSocketRateLimit(socket)) return;
-        if (socket.data.role !== 'PARTICIPANT') {
+        if (socket.data.role !== 'PARTICIPANT' || !socket.data.participantId) {
           socket.emit(WS_EVENTS.RESPONSE_ERROR, {
             error: 'Only participants can submit responses.',
             timestamp: new Date().toISOString(),
@@ -383,50 +417,40 @@ export class SocketManager {
           return;
         }
 
-        if (parsed.data.sessionId !== sessionId) {
+        try {
+          const connectedParticipants = this.getConnectedParticipantCount(sessionId);
+          const result = await submitQuestionResponse({
+            sessionId,
+            participantId: socket.data.participantId as string,
+            payload: parsed.data,
+            connectedParticipants,
+          });
+
+          socket.emit(WS_EVENTS.RESPONSE_ACK, {
+            success: true,
+            responseId: result.responseId,
+            sessionId,
+            questionId: result.questionId,
+            timestamp: new Date().toISOString(),
+            message: 'Response submitted successfully.',
+            participantStatus: result.participantStatus,
+          });
+
+          this.broadcastResponseResult(result, socket.data.participantId as string);
+        } catch (err) {
+          if (err instanceof ResponseValidationError) {
+            socket.emit(WS_EVENTS.RESPONSE_ERROR, {
+              error: err.message,
+              timestamp: new Date().toISOString(),
+            });
+            return;
+          }
+          console.error('[Socket Response Error]:', err);
           socket.emit(WS_EVENTS.RESPONSE_ERROR, {
-            error: 'Forbidden: Session ID mismatch.',
+            error: 'Failed to submit response.',
             timestamp: new Date().toISOString(),
           });
-          return;
         }
-
-        const session = await prisma.liveSession.findUnique({
-          where: { id: sessionId },
-          select: { status: true, presentationId: true },
-        });
-
-        if (!session || session.status !== 'ACTIVE') {
-          socket.emit(WS_EVENTS.RESPONSE_ERROR, {
-            error: 'Responses are only accepted while the session is ACTIVE.',
-            timestamp: new Date().toISOString(),
-          });
-          return;
-        }
-
-        const question = await prisma.question.findFirst({
-          where: {
-            id: parsed.data.questionId,
-            presentationId: session.presentationId,
-          },
-          select: { id: true },
-        });
-
-        if (!question) {
-          socket.emit(WS_EVENTS.RESPONSE_ERROR, {
-            error: 'Question does not belong to this presentation.',
-            timestamp: new Date().toISOString(),
-          });
-          return;
-        }
-
-        socket.emit(WS_EVENTS.RESPONSE_ACK, {
-          success: true,
-          sessionId,
-          questionId: parsed.data.questionId,
-          timestamp: new Date().toISOString(),
-          message: 'Response payload validated (persistence enabled in v0.5).',
-        });
       });
 
       // Disconnect cleanup
@@ -793,6 +817,64 @@ export class SocketManager {
       this.liveNs?.in(roomName).disconnectSockets(true);
       this.sessionConnections.delete(sessionId);
     }, 150);
+  }
+
+  public broadcastResponseResult(result: SubmitResponseResult, participantId?: string): void {
+    if (!this.liveNs) return;
+    const roomName = getSessionRoom(result.sessionId);
+    const timestamp = new Date().toISOString();
+
+    this.liveNs.to(roomName).emit(WS_EVENTS.RESPONSE_SUBMITTED, {
+      sessionId: result.sessionId,
+      questionId: result.questionId,
+      questionType: result.questionType,
+      totalResponses: result.summary.totalResponses,
+      uniqueRespondents: result.summary.uniqueRespondents,
+      connectedParticipants: result.summary.connectedParticipants,
+      participationPercentage: result.summary.participationPercentage,
+      summary: result.summary,
+      timestamp,
+    });
+
+    this.liveNs.to(roomName).emit(WS_EVENTS.RESPONSE_COUNT_UPDATED, {
+      sessionId: result.sessionId,
+      questionId: result.questionId,
+      totalResponses: result.summary.totalResponses,
+      uniqueRespondents: result.summary.uniqueRespondents,
+      connectedParticipants: result.summary.connectedParticipants,
+      participationPercentage: result.summary.participationPercentage,
+      timestamp,
+    });
+
+    if (result.questionType === 'WORD_CLOUD' && result.wordCloudWord) {
+      this.liveNs.to(roomName).emit(WS_EVENTS.WORD_CLOUD_RESPONSE_RECEIVED, {
+        sessionId: result.sessionId,
+        questionId: result.questionId,
+        word: result.wordCloudWord,
+        totalResponses: result.summary.totalResponses,
+        timestamp,
+      });
+    }
+
+    if (result.questionType === 'Q_AND_A' && result.qnaItem) {
+      this.liveNs.to(roomName).emit(WS_EVENTS.QNA_QUESTION_RECEIVED, {
+        sessionId: result.sessionId,
+        questionId: result.questionId,
+        item: result.qnaItem,
+        totalResponses: result.summary.totalResponses,
+        timestamp,
+      });
+    }
+
+    if (participantId) {
+      const tracker = this.sessionConnections.get(result.sessionId);
+      const pSockets = tracker?.participantSockets.get(participantId);
+      if (pSockets) {
+        for (const sid of pSockets) {
+          this.liveNs.to(sid).emit(WS_EVENTS.QUESTION_RESPONSE_STATUS, result.participantStatus);
+        }
+      }
+    }
   }
 
   public getConnectedParticipantCount(sessionId: string): number {

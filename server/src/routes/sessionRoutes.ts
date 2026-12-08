@@ -11,6 +11,12 @@ import {
   joinSession,
   getParticipantSessionStatus,
 } from '../controllers/sessionController.js';
+import {
+  submitResponseHttp,
+  getMyQuestionStatusHttp,
+  getSessionResponseSummaryHttp,
+  getQuestionResponsesHttp,
+} from '../controllers/responseController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { joinSessionSchema } from '../validation/session.js';
@@ -25,10 +31,21 @@ const joinRateLimiter = createRateLimiter({
   message: 'Too many join attempts. Please wait a minute before trying again.',
 });
 
+// Rate limiter for participant response submissions (60 requests per minute per IP)
+const responseRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  message: 'Too many response submissions. Please wait a moment before trying again.',
+});
+
 // Public participant endpoints (no presenter auth required)
 router.get('/code/:sessionCode', joinRateLimiter, lookupSessionByCode);
 router.get('/code/:sessionCode/status', getParticipantSessionStatus);
 router.post('/join', joinRateLimiter, validate(joinSessionSchema), joinSession);
+
+// Participant response endpoints (authenticated via participantToken)
+router.post('/:sessionId/responses', responseRateLimiter, submitResponseHttp);
+router.get('/:sessionId/questions/:questionId/my-status', getMyQuestionStatusHttp);
 
 // Presenter session management endpoints (protected)
 router.get('/:sessionId', requireAuth, getSessionById);
@@ -38,5 +55,7 @@ router.post('/:sessionId/resume', requireAuth, resumeSession);
 router.post('/:sessionId/end', requireAuth, endSession);
 router.get('/:sessionId/participants', requireAuth, getSessionParticipants);
 router.get('/:sessionId/qr', requireAuth, getSessionQr);
+router.get('/:sessionId/responses/summary', requireAuth, getSessionResponseSummaryHttp);
+router.get('/:sessionId/questions/:questionId/responses', requireAuth, getQuestionResponsesHttp);
 
 export default router;

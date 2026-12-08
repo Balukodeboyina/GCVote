@@ -7,6 +7,14 @@ import {
   SessionLifecyclePayload,
   ParticipantPresencePayload,
   ParticipantCountPayload,
+  QuestionResponseSummary,
+  ParticipantQuestionStatus,
+  ResponseSubmitPayload,
+  ResponseAckPayload,
+  ResponseSubmittedEventPayload,
+  ResponseCountUpdatedPayload,
+  WordCloudResponseReceivedPayload,
+  QnAQuestionReceivedPayload,
 } from '@pulsevote/shared';
 
 export type LiveConnectionStatus =
@@ -42,6 +50,11 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
   const [stateSync, setStateSync] = useState<PresentationStateSyncPayload | null>(null);
   const [notifications, setNotifications] = useState<LiveNotification[]>([]);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [responseSummary, setResponseSummary] = useState<QuestionResponseSummary | null>(null);
+  const [participantQuestionStatus, setParticipantQuestionStatus] =
+    useState<ParticipantQuestionStatus | null>(null);
+  const [responseAck, setResponseAck] = useState<ResponseAckPayload | null>(null);
+  const [responseError, setResponseError] = useState<string | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
   const pingSentRef = useRef<number | null>(null);
@@ -145,6 +158,10 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     });
 
     socket.on(WS_EVENTS.QUESTION_CHANGED, (payload: QuestionChangedPayload) => {
+      setResponseSummary(null);
+      setParticipantQuestionStatus(null);
+      setResponseAck(null);
+      setResponseError(null);
       setStateSync((prev) =>
         prev
           ? {
@@ -199,6 +216,55 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
       }
     });
 
+    socket.on(WS_EVENTS.RESPONSE_SUBMITTED, (payload: ResponseSubmittedEventPayload) => {
+      setResponseSummary(payload.summary);
+      addNotification(
+        `New response received (${payload.totalResponses} total)`,
+        'info'
+      );
+    });
+
+    socket.on(WS_EVENTS.RESPONSE_COUNT_UPDATED, (payload: ResponseCountUpdatedPayload) => {
+      setResponseSummary((prev) =>
+        prev && prev.questionId === payload.questionId
+          ? {
+              ...prev,
+              totalResponses: payload.totalResponses,
+              uniqueRespondents: payload.uniqueRespondents,
+              connectedParticipants: payload.connectedParticipants,
+              participationPercentage: payload.participationPercentage,
+              updatedAt: payload.timestamp,
+            }
+          : prev
+      );
+    });
+
+    socket.on(WS_EVENTS.QUESTION_RESPONSE_STATUS, (payload: ParticipantQuestionStatus) => {
+      setParticipantQuestionStatus(payload);
+    });
+
+    socket.on(WS_EVENTS.RESPONSE_ACK, (payload: ResponseAckPayload) => {
+      setResponseAck(payload);
+      setResponseError(null);
+      if (payload.participantStatus) {
+        setParticipantQuestionStatus(payload.participantStatus);
+      }
+    });
+
+    socket.on(WS_EVENTS.RESPONSE_ERROR, (payload: { error?: string }) => {
+      if (payload?.error) {
+        setResponseError(payload.error);
+      }
+    });
+
+    socket.on(WS_EVENTS.WORD_CLOUD_RESPONSE_RECEIVED, (_payload: WordCloudResponseReceivedPayload) => {
+      // Summary is already updated via RESPONSE_SUBMITTED
+    });
+
+    socket.on(WS_EVENTS.QNA_QUESTION_RECEIVED, (_payload: QnAQuestionReceivedPayload) => {
+      // Summary is already updated via RESPONSE_SUBMITTED
+    });
+
     const heartbeatInterval = setInterval(sendHeartbeat, 20000);
 
     return () => {
@@ -244,12 +310,30 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     [emitPresenterEvent]
   );
 
+  const submitResponse = useCallback((payload: ResponseSubmitPayload) => {
+    setResponseError(null);
+    if (socketRef.current?.connected) {
+      socketRef.current.emit(WS_EVENTS.RESPONSE_SUBMIT, payload);
+      return true;
+    }
+    return false;
+  }, []);
+
+  const clearResponseFeedback = useCallback(() => {
+    setResponseAck(null);
+    setResponseError(null);
+  }, []);
+
   return {
     connectionStatus,
     connectionError,
     stateSync,
     notifications,
     latencyMs,
+    responseSummary,
+    participantQuestionStatus,
+    responseAck,
+    responseError,
     startPresentation,
     pauseSession,
     resumeSession,
@@ -257,5 +341,7 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     nextQuestion,
     previousQuestion,
     goToQuestion,
+    submitResponse,
+    clearResponseFeedback,
   };
 }

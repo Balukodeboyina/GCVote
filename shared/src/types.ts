@@ -32,15 +32,20 @@ export interface QuestionOption {
 
 export interface QuestionSettings {
   allowMultiple?: boolean;
+  allowMultipleSubmissions?: boolean;
+  maxResponsesPerParticipant?: number;
   hasCorrectAnswer?: boolean;
   correctOptionId?: string;
   scaleMax?: 5 | 10;
+  minValue?: number;
+  maxValue?: number;
   lowLabel?: string;
   highLabel?: string;
   maxChars?: number;
   placeholder?: string;
   maxWordsPerParticipant?: number;
   allowAnonymous?: boolean;
+  maxQuestionsPerParticipant?: number;
 }
 
 export interface QuestionDetail {
@@ -141,6 +146,67 @@ export interface AggregateResults {
   questionId: string;
   totalVotes: number;
   items: AggregateResultItem[];
+}
+
+export interface OptionVoteSummary {
+  optionId: string;
+  text: string;
+  orderIndex: number;
+  count: number;
+  percentage: number;
+}
+
+export interface RatingDistributionItem {
+  value: number;
+  count: number;
+}
+
+export interface TextResponseItem {
+  id: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface WordCloudTermSummary {
+  word: string;
+  count: number;
+}
+
+export interface QnAItemSummary {
+  id: string;
+  questionText: string;
+  authorName: string;
+  createdAt: string;
+}
+
+export interface QuestionResponseSummary {
+  sessionId: string;
+  questionId: string;
+  questionType: QuestionType;
+  totalResponses: number;
+  uniqueRespondents: number;
+  connectedParticipants: number;
+  participationPercentage: number;
+  options?: OptionVoteSummary[];
+  rating?: {
+    minValue: number;
+    maxValue: number;
+    average: number;
+    distribution: RatingDistributionItem[];
+  };
+  recentTexts?: TextResponseItem[];
+  wordCloud?: WordCloudTermSummary[];
+  qnaQuestions?: QnAItemSummary[];
+  updatedAt: string;
+}
+
+export interface ParticipantQuestionStatus {
+  questionId: string;
+  submittedCount: number;
+  maxAllowed: number;
+  canSubmitMore: boolean;
+  hasSubmitted: boolean;
+  lastSubmittedAt: string | null;
 }
 
 export interface SystemHealth {
