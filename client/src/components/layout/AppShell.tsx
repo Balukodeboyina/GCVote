@@ -180,7 +180,7 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-[#FAFAFD] text-[#34334B] flex">
       {/* Desktop Permanent White Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-[#E6E6F0] bg-white sticky top-0 h-screen">
+      <aside className="hidden lg:block w-60 shrink-0 border-r border-[#E6E6F0] bg-white sticky top-0 h-screen">
         {renderSidebarContent()}
       </aside>
 
@@ -200,7 +200,7 @@ export function AppShell({
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Navigation Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-[#E6E6F0] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-[#E6E6F0] px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1 max-w-md">
             <button
               type="button"
@@ -328,7 +328,7 @@ export function AppShell({
         </header>
 
         {/* Main Scrollable Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-5 lg:px-6 lg:py-4 max-w-[1400px] w-full mx-auto">
           {children}
         </main>
       </div>
