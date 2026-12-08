@@ -37,15 +37,19 @@ function AppContent() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[#FAFAFD] text-[#34334B] flex flex-col">
-      <Navbar
-        isParticipantView={showJoinPage}
-        onToggleParticipantView={() => setShowJoinPage((prev) => !prev)}
-      />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col items-center">
-        {showJoinPage && !user ? (
+  if (showJoinPage) {
+    return (
+      <div className="min-h-screen bg-[#FAFAFD] text-[#34334B] flex flex-col">
+        <Navbar
+          isParticipantView={true}
+          onToggleParticipantView={() => {
+            setShowJoinPage(false);
+            if (window.location.pathname.startsWith('/join')) {
+              window.history.replaceState({}, '', '/');
+            }
+          }}
+        />
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col items-center">
           <ParticipantJoinPage
             initialCode={joinCode}
             onBackToPresenter={() => {
@@ -55,11 +59,24 @@ function AppContent() {
               }
             }}
           />
-        ) : user ? (
-          /* Authenticated Presenter Dashboard */
-          <PresenterDashboard />
-        ) : (
-          /* Unauthenticated Landing & Presenter Auth Flow */
+        </main>
+      </div>
+    );
+  }
+
+  if (user) {
+    return <PresenterDashboard onOpenJoinView={() => setShowJoinPage(true)} />;
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAFAFD] text-[#34334B] flex flex-col">
+      <Navbar
+        isParticipantView={showJoinPage}
+        onToggleParticipantView={() => setShowJoinPage((prev) => !prev)}
+      />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col items-center">
+          {/* Unauthenticated Landing & Presenter Auth Flow */}
           <div className="w-full flex flex-col items-center space-y-12">
             {/* Hero Section */}
             <div className="text-center max-w-3xl space-y-4 pt-4">
@@ -173,7 +190,6 @@ function AppContent() {
               </div>
             </div>
           </div>
-        )}
       </main>
 
       <footer className="w-full border-t border-[#E6E6F0] bg-white py-6 mt-10">

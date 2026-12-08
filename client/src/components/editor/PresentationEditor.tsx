@@ -7,15 +7,20 @@ import { SlideSettings } from './SlideSettings.js';
 import { DeleteConfirmModal } from '../dashboard/DeleteConfirmModal.js';
 import { Button } from '../ui/Button.js';
 import { Badge } from '../ui/Badge.js';
-import { ArrowLeft, Check, Save, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Check, Save, AlertCircle, Play } from 'lucide-react';
 import { QuestionType, QuestionSettings } from '@pulsevote/shared';
 
 interface PresentationEditorProps {
   presentation: PresentationMetadata;
   onBack: () => void;
+  onStartPresentation?: () => void;
 }
 
-export function PresentationEditor({ presentation, onBack }: PresentationEditorProps) {
+export function PresentationEditor({
+  presentation,
+  onBack,
+  onStartPresentation,
+}: PresentationEditorProps) {
   const { token } = useAuth();
   const [questions, setQuestions] = useState<EditorQuestion[]>([]);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
@@ -373,7 +378,7 @@ export function PresentationEditor({ presentation, onBack }: PresentationEditorP
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] w-full bg-[#FAFAFD] text-[#34334B] overflow-hidden">
+    <div className="flex flex-col min-h-screen lg:h-screen w-full bg-[#FAFAFD] text-[#34334B] lg:overflow-hidden">
       {/* Top Bar Navigation & Header */}
       <div className="h-14 border-b border-[#E6E6F0] bg-white px-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
@@ -433,6 +438,18 @@ export function PresentationEditor({ presentation, onBack }: PresentationEditorP
             <Save className="w-3.5 h-3.5" />
             Save Changes
           </Button>
+
+          {onStartPresentation && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={onStartPresentation}
+              className="text-xs gap-1.5 text-[#5746F5]"
+            >
+              <Play className="w-3.5 h-3.5" />
+              Present
+            </Button>
+          )}
         </div>
       </div>
 
