@@ -201,17 +201,17 @@ export function PresenterDashboard() {
   return (
     <div className="w-full max-w-6xl mx-auto space-y-8 animate-fadeIn">
       {/* Top Banner: Presenter Info & Navigation */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-sm">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 rounded-2xl border border-[#E6E6F0] bg-white shadow-soft">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-brand-500/20">
+          <div className="w-12 h-12 rounded-xl bg-[#EAF3FF] border border-[#CFE1FA] flex items-center justify-center text-[#5746F5] font-bold text-lg">
             {user?.name ? user.name[0].toUpperCase() : <User className="w-6 h-6" />}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-white">{user?.name}</h2>
+              <h2 className="text-xl font-bold text-[#34334B]">{user?.name}</h2>
               <Badge variant="info">Presenter</Badge>
             </div>
-            <p className="text-xs text-slate-400">{user?.email}</p>
+            <p className="text-xs text-[#6E6D85]">{user?.email}</p>
           </div>
         </div>
 
@@ -228,9 +228,9 @@ export function PresenterDashboard() {
           </Button>
           <Button
             size="sm"
-            variant="secondary"
+            variant="danger"
             onClick={logout}
-            className="text-xs text-slate-300 hover:text-rose-400 hover:bg-rose-950/40"
+            className="text-xs"
           >
             <LogOut className="w-3.5 h-3.5 mr-1.5" />
             Sign Out
@@ -240,31 +240,31 @@ export function PresenterDashboard() {
 
       {/* Stats and Quick Actions Bar */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <Card className="flex items-center justify-between p-5 border-slate-800 bg-slate-900/60">
+        <Card className="flex items-center justify-between p-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#6E6D85] mb-1">
               Total Presentations
             </p>
-            <h3 className="text-3xl font-extrabold text-white">
+            <h3 className="text-3xl font-extrabold text-[#34334B]">
               {loading ? '—' : presentations.length}
             </h3>
           </div>
-          <div className="p-3 rounded-xl bg-brand-950/80 border border-brand-800/60 text-brand-400">
+          <div className="p-3 rounded-xl bg-[#EAF3FF] border border-[#CFE1FA] text-[#5746F5]">
             <Layers className="w-6 h-6" />
           </div>
         </Card>
 
-        <Card className="flex items-center justify-between p-5 border-slate-800 bg-slate-900/60">
+        <Card className="flex items-center justify-between p-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#6E6D85] mb-1">
               Presenter Role
             </p>
-            <h3 className="text-sm font-semibold text-slate-200">
+            <h3 className="text-sm font-semibold text-[#34334B]">
               Verified Presenter Account
             </h3>
-            <span className="text-[11px] text-emerald-400 font-medium">● Active Session</span>
+            <span className="text-[11px] text-[#1D6B4F] font-medium">● Active Session</span>
           </div>
-          <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-800/60 text-emerald-400">
+          <div className="p-3 rounded-xl bg-[#E8F6F0] border border-[#CBEAD9] text-[#1F9D76]">
             <Sparkles className="w-6 h-6" />
           </div>
         </Card>
@@ -274,7 +274,7 @@ export function PresenterDashboard() {
             variant="primary"
             size="lg"
             onClick={handleCreateOpen}
-            className="w-full h-full min-h-[72px] text-base font-semibold shadow-lg shadow-brand-500/25 flex items-center justify-center gap-2"
+            className="w-full h-full min-h-[72px] text-base font-semibold shadow-sm shadow-[#5746F5]/20 flex items-center justify-center gap-2"
           >
             <Plus className="w-5 h-5" />
             Create Presentation
@@ -297,15 +297,15 @@ export function PresenterDashboard() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-bold text-white">Recent Presentations</h3>
-            <p className="text-xs text-slate-400">
+            <h3 className="text-lg font-bold text-[#34334B]">Recent Presentations</h3>
+            <p className="text-xs text-[#6E6D85]">
               Manage and organize your interactive presentation sessions
             </p>
           </div>
         </div>
 
         {error && (
-          <div className="p-4 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-[#FFF1E5] border border-[#F7D7BE] text-[#B93829] text-xs flex items-center justify-between">
             <span>{error}</span>
             <Button size="sm" variant="outline" onClick={fetchPresentations}>
               Retry
@@ -316,21 +316,21 @@ export function PresenterDashboard() {
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[1, 2, 3].map((i) => (
-              <Card key={i} className="p-6 animate-pulse border-slate-800 bg-slate-900/40">
-                <div className="h-5 bg-slate-800 rounded w-2/3 mb-3" />
-                <div className="h-3 bg-slate-800 rounded w-full mb-2" />
-                <div className="h-3 bg-slate-800 rounded w-1/2 mb-6" />
-                <div className="h-8 bg-slate-800 rounded w-full" />
+              <Card key={i} className="p-6 animate-pulse">
+                <div className="h-5 bg-[#EAF3FF] rounded w-2/3 mb-3" />
+                <div className="h-3 bg-[#F1EDFF] rounded w-full mb-2" />
+                <div className="h-3 bg-[#F1EDFF] rounded w-1/2 mb-6" />
+                <div className="h-8 bg-[#EAF3FF] rounded w-full" />
               </Card>
             ))}
           </div>
         ) : presentations.length === 0 ? (
-          <Card className="p-12 text-center border-dashed border-slate-800 bg-slate-900/30 flex flex-col items-center justify-center">
-            <div className="w-14 h-14 rounded-2xl bg-slate-800/80 text-slate-400 flex items-center justify-center mb-4">
+          <Card className="p-12 text-center border-dashed flex flex-col items-center justify-center">
+            <div className="w-14 h-14 rounded-2xl bg-[#FFF7DC] border border-[#F2E2A9] text-[#7F5A12] flex items-center justify-center mb-4">
               <FolderOpen className="w-7 h-7" />
             </div>
-            <h4 className="text-base font-bold text-white mb-1">No presentations yet</h4>
-            <p className="text-xs text-slate-400 max-w-sm mb-5 leading-relaxed">
+            <h4 className="text-base font-bold text-[#34334B] mb-1">No presentations yet</h4>
+            <p className="text-xs text-[#6E6D85] max-w-sm mb-5 leading-relaxed">
               You haven't created any presentations. Click the button below to build your first interactive session.
             </p>
             <Button variant="primary" size="md" onClick={handleCreateOpen} className="gap-2">
@@ -343,21 +343,21 @@ export function PresenterDashboard() {
             {presentations.map((pres) => (
               <Card
                 key={pres.id}
-                className="flex flex-col justify-between p-6 border-slate-800 bg-slate-900/80 hover:border-slate-700 transition-all hover:shadow-xl group"
+                className="flex flex-col justify-between p-6 hover:border-[#CFCFE0] transition-all hover:shadow-md group"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <h4 className="font-bold text-base text-white group-hover:text-brand-300 transition-colors line-clamp-1">
+                    <h4 className="font-bold text-base text-[#34334B] group-hover:text-[#5746F5] transition-colors line-clamp-1">
                       {pres.title}
                     </h4>
                   </div>
-                  <p className="text-xs text-slate-400 line-clamp-2 min-h-[32px] mb-4">
+                  <p className="text-xs text-[#6E6D85] line-clamp-2 min-h-[32px] mb-4">
                     {pres.description || 'No description provided.'}
                   </p>
                 </div>
 
                 <div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mb-4 pt-3 border-t border-slate-800/60">
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#6E6D85] mb-4 pt-3 border-t border-[#E6E6F0]">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>Updated {formatDate(pres.updatedAt)}</span>
                   </div>
@@ -367,16 +367,16 @@ export function PresenterDashboard() {
                       variant="primary"
                       size="sm"
                       onClick={() => setActiveEditingPresentation(pres)}
-                      className="flex-1 text-xs gap-1.5 font-medium shadow-sm shadow-brand-500/20"
+                      className="flex-1 text-xs gap-1.5 font-medium"
                     >
                       <Sliders className="w-3.5 h-3.5" />
                       Edit Questions
                     </Button>
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onClick={() => setLiveSessionPresentationId(pres.id)}
-                      className="text-xs px-2.5 text-brand-400 hover:text-brand-300 border-brand-800/60"
+                      className="text-xs px-2.5 text-[#5746F5]"
                       title="Manage Live Session"
                     >
                       <Radio className="w-3.5 h-3.5" />
@@ -394,7 +394,7 @@ export function PresenterDashboard() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDeleteOpen(pres)}
-                      className="text-xs text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 px-2.5"
+                      className="text-xs text-[#6E6D85] hover:text-[#B93829] hover:bg-[#FFF1E5] px-2.5"
                       title="Delete Presentation"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

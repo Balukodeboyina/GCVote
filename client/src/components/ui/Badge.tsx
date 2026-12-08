@@ -12,10 +12,10 @@ export function Badge({
   ...props
 }: BadgeProps) {
   const variants = {
-    default: 'bg-slate-800 text-slate-300 border-slate-700',
-    success: 'bg-emerald-950/80 text-emerald-400 border-emerald-800/60',
-    warning: 'bg-amber-950/80 text-amber-400 border-amber-800/60',
-    info: 'bg-sky-950/80 text-sky-400 border-sky-800/60',
+    default: 'bg-[#F1EDFF] text-[#34334B] border-[#E0D7FF]',
+    success: 'bg-[#E8F6F0] text-[#1D6B4F] border-[#CBEAD9]',
+    warning: 'bg-[#FFF7DC] text-[#7F5A12] border-[#F2E2A9]',
+    info: 'bg-[#EAF3FF] text-[#28568C] border-[#CFE1FA]',
   };
 
   return (

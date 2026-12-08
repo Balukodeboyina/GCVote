@@ -114,12 +114,12 @@ export function SlideList({
   };
 
   return (
-    <div className="w-full lg:w-72 xl:w-80 flex flex-col h-full border-r border-slate-800 bg-slate-950/60 select-none">
+    <div className="w-full lg:w-72 xl:w-80 flex flex-col h-full border-r border-[#E6E6F0] bg-white select-none">
       {/* Header with Add Button */}
-      <div className="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
+      <div className="p-4 border-b border-[#E6E6F0] flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Slides</h3>
-          <span className="text-[11px] text-slate-500 font-mono">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#6E6D85]">Slides</h3>
+          <span className="text-[11px] text-[#6E6D85] font-mono">
             {questions.length} {questions.length === 1 ? 'question' : 'questions'}
           </span>
         </div>
@@ -127,7 +127,7 @@ export function SlideList({
           size="sm"
           variant="primary"
           onClick={onAdd}
-          className="text-xs gap-1.5 shadow-sm shadow-brand-500/20"
+          className="text-xs gap-1.5"
         >
           <Plus className="w-3.5 h-3.5" />
           Add Question
@@ -135,9 +135,9 @@ export function SlideList({
       </div>
 
       {/* Slide Thumbnails Scroll Area */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#FAFAFD]">
         {questions.length === 0 ? (
-          <div className="text-center py-10 px-4 text-slate-500">
+          <div className="text-center py-10 px-4 text-[#6E6D85]">
             <p className="text-xs mb-3">No slides yet in this presentation.</p>
             <Button size="sm" variant="outline" onClick={onAdd} className="text-xs gap-1">
               <Plus className="w-3 h-3" /> Add First Question
@@ -156,34 +156,34 @@ export function SlideList({
                 onClick={() => onSelect(question.id)}
                 className={`group relative rounded-xl border transition-all p-3 cursor-pointer flex flex-col gap-2 ${
                   isSelected
-                    ? 'border-brand-500 bg-brand-950/40 shadow-md ring-1 ring-brand-500/30'
-                    : 'border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:bg-slate-900'
+                    ? 'border-[#5746F5] bg-[#EAF3FF]/60 shadow-soft ring-1 ring-[#5746F5]/20'
+                    : 'border-[#E6E6F0] bg-white hover:border-[#CFCFE0]'
                 }`}
               >
                 {/* Top Row: Index Badge, Type Icon, Drag Handle */}
                 <div className="flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-slate-800 flex items-center justify-center font-mono text-[11px] font-semibold text-slate-300">
+                    <span className="w-5 h-5 rounded-md bg-[#F1EDFF] flex items-center justify-center font-mono text-[11px] font-semibold text-[#5746F5]">
                       {index + 1}
                     </span>
-                    <span className="flex items-center gap-1.5 text-brand-400 font-medium text-[11px]">
+                    <span className="flex items-center gap-1.5 text-[#5746F5] font-medium text-[11px]">
                       {getQuestionTypeIcon(question.type, 'w-3.5 h-3.5')}
                       {formatQuestionTypeLabel(question.type)}
                     </span>
                   </div>
 
-                  <div className="flex items-center text-slate-500 opacity-60 group-hover:opacity-100">
+                  <div className="flex items-center text-[#9B9AB0] opacity-70 group-hover:opacity-100">
                     <GripVertical className="w-3.5 h-3.5 cursor-grab active:cursor-grabbing" />
                   </div>
                 </div>
 
                 {/* Prompt Preview */}
-                <p className="text-xs text-slate-200 line-clamp-2 min-h-[32px] leading-relaxed font-medium">
-                  {question.questionText || <span className="text-slate-500 italic">Untitled question</span>}
+                <p className="text-xs text-[#34334B] line-clamp-2 min-h-[32px] leading-relaxed font-medium">
+                  {question.questionText || <span className="text-[#9B9AB0] italic">Untitled question</span>}
                 </p>
 
                 {/* Action Buttons (Hover or Selected) */}
-                <div className="flex items-center justify-between pt-2 border-t border-slate-800/60 text-slate-400">
+                <div className="flex items-center justify-between pt-2 border-t border-[#E6E6F0] text-[#6E6D85]">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -192,7 +192,7 @@ export function SlideList({
                         e.stopPropagation();
                         onMoveUp(index);
                       }}
-                      className="p-1 rounded hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="p-1 rounded hover:bg-[#EAF3FF] disabled:opacity-30 disabled:hover:bg-transparent"
                       title="Move Up"
                     >
                       <ChevronUp className="w-3.5 h-3.5" />
@@ -204,7 +204,7 @@ export function SlideList({
                         e.stopPropagation();
                         onMoveDown(index);
                       }}
-                      className="p-1 rounded hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="p-1 rounded hover:bg-[#EAF3FF] disabled:opacity-30 disabled:hover:bg-transparent"
                       title="Move Down"
                     >
                       <ChevronDown className="w-3.5 h-3.5" />
@@ -218,7 +218,7 @@ export function SlideList({
                         e.stopPropagation();
                         onDuplicate(question.id);
                       }}
-                      className="p-1 rounded hover:bg-slate-800 hover:text-white"
+                      className="p-1 rounded hover:bg-[#EAF3FF] hover:text-[#34334B]"
                       title="Duplicate Slide"
                     >
                       <Copy className="w-3.5 h-3.5" />
@@ -229,7 +229,7 @@ export function SlideList({
                         e.stopPropagation();
                         onDelete(question.id);
                       }}
-                      className="p-1 rounded hover:bg-slate-800 hover:text-rose-400"
+                      className="p-1 rounded hover:bg-[#FFF1E5] hover:text-[#B93829]"
                       title="Delete Slide"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

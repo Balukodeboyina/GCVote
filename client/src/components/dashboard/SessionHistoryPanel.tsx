@@ -113,8 +113,8 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
   if (selectedDetail) {
     const { session, questions } = selectedDetail;
     return (
-      <Card className="p-6 border-slate-800 bg-slate-900/70 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
+      <Card className="p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6E6F0]">
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
@@ -126,9 +126,9 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
               Back to History
             </Button>
             <div>
-              <h3 className="text-base font-bold text-white">{session.presentationTitle}</h3>
-              <p className="text-xs text-slate-400">
-                Code: <span className="font-mono text-slate-200">{session.sessionCode}</span> •{' '}
+              <h3 className="text-base font-bold text-[#34334B]">{session.presentationTitle}</h3>
+              <p className="text-xs text-[#6E6D85]">
+                Code: <span className="font-mono text-[#5746F5] font-semibold">{session.sessionCode}</span> •{' '}
                 {session.participantCount} participants • {session.totalResponses} responses
               </p>
             </div>
@@ -160,20 +160,20 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
           {questions.map((q, idx) => (
             <div
               key={q.id}
-              className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-3"
+              className="p-4 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0] space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-mono uppercase text-brand-400">
+                  <span className="text-[11px] font-mono uppercase text-[#5746F5] font-semibold">
                     Q{idx + 1} • {q.type.replace('_', ' ')}
                   </span>
-                  <h4 className="text-sm font-bold text-white">{q.questionText}</h4>
+                  <h4 className="text-sm font-bold text-[#34334B]">{q.questionText}</h4>
                 </div>
                 <Badge variant="default">{q.summary.totalResponses} responses</Badge>
               </div>
 
               {q.summary.totalResponses === 0 ? (
-                <p className="text-xs text-slate-500">No responses recorded for this question.</p>
+                <p className="text-xs text-[#6E6D85]">No responses recorded for this question.</p>
               ) : (
                 <>
                   {(q.type === 'MULTIPLE_CHOICE' || q.type === 'POLL') && q.summary.options && (
@@ -214,15 +214,15 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
   }
 
   return (
-    <Card className="p-6 border-slate-800 bg-slate-900/70 space-y-4">
+    <Card className="p-6 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-slate-800 text-brand-400 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-[#FFF7DC] border border-[#F2E2A9] text-[#7F5A12] flex items-center justify-center">
             <History className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Completed Session History</h3>
-            <p className="text-xs text-slate-400">
+            <h3 className="text-sm font-bold text-[#34334B]">Completed Session History</h3>
+            <p className="text-xs text-[#6E6D85]">
               Review past session analytics and export results as CSV or JSON.
             </p>
           </div>
@@ -234,28 +234,28 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-rose-300 text-xs">
+        <div className="p-3 rounded-xl bg-[#FFF1E5] border border-[#F7D7BE] text-[#B93829] text-xs">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="py-6 text-center text-xs text-slate-500">Loading completed sessions...</div>
+        <div className="py-6 text-center text-xs text-[#6E6D85]">Loading completed sessions...</div>
       ) : sessions.length === 0 ? (
-        <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
+        <div className="py-6 text-center text-xs text-[#6E6D85] border border-dashed border-[#E6E6F0] rounded-xl bg-[#FAFAFD]">
           No completed sessions yet. End a live session to view its historical analytics here.
         </div>
       ) : (
-        <div className="divide-y divide-slate-800/70">
+        <div className="divide-y divide-[#E6E6F0]">
           {sessions.map((s) => (
             <div
               key={s.id}
               className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
             >
               <div className="space-y-0.5">
-                <div className="font-semibold text-white">{s.presentationTitle}</div>
-                <div className="text-slate-400 flex flex-wrap items-center gap-3 text-[11px]">
-                  <span className="font-mono text-slate-300">{s.sessionCode}</span>
+                <div className="font-semibold text-[#34334B]">{s.presentationTitle}</div>
+                <div className="text-[#6E6D85] flex flex-wrap items-center gap-3 text-[11px]">
+                  <span className="font-mono text-[#5746F5] font-semibold">{s.sessionCode}</span>
                   <span className="flex items-center gap-1">
                     <Users className="w-3 h-3" />
                     {s.participantCount}

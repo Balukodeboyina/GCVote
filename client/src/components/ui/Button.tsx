@@ -8,14 +8,20 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', children, ...props }, ref) => {
-    const baseStyles = 'inline-flex items-center justify-center font-medium transition-all rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]';
-    
+    const baseStyles =
+      'inline-flex items-center justify-center font-medium transition-all rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]';
+
     const variants = {
-      primary: 'bg-brand-500 text-white hover:bg-brand-600 focus:ring-brand-400 focus:ring-offset-slate-950 shadow-sm shadow-brand-500/20',
-      secondary: 'bg-slate-800 text-slate-100 hover:bg-slate-700 focus:ring-slate-600 focus:ring-offset-slate-950',
-      outline: 'border border-slate-700 text-slate-200 hover:bg-slate-800/60 focus:ring-slate-600 focus:ring-offset-slate-950',
-      ghost: 'text-slate-300 hover:bg-slate-800/60 hover:text-white focus:ring-slate-600 focus:ring-offset-slate-950',
-      danger: 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500 focus:ring-offset-slate-950',
+      primary:
+        'bg-[#5746F5] text-white hover:bg-[#4838DB] focus:ring-[#5746F5]/40 shadow-sm shadow-[#5746F5]/20',
+      secondary:
+        'bg-[#EAF3FF] text-[#34334B] hover:bg-[#DCEBFF] focus:ring-[#5746F5]/30 border border-[#D4E4FC]',
+      outline:
+        'bg-white border border-[#E2E2EC] text-[#34334B] hover:bg-[#FAFAFD] hover:border-[#CFCFE0] focus:ring-[#5746F5]/30 shadow-xs',
+      ghost:
+        'text-[#5A5973] hover:bg-[#F1EDFF]/60 hover:text-[#34334B] focus:ring-[#5746F5]/30',
+      danger:
+        'bg-[#FFF1E5] text-[#B93829] border border-[#F7D7BE] hover:bg-[#FFE4CE] focus:ring-[#D94E67]/30',
     };
 
     const sizes = {

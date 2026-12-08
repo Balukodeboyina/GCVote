@@ -237,9 +237,9 @@ export function ParticipantQuestionForm({
       {localError && (
         <div
           role="alert"
-          className="p-3 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs flex items-center gap-2"
+          className="p-3 rounded-xl bg-[#FFF1E5] border border-[#F7D7BE] text-[#B93829] text-xs flex items-center gap-2"
         >
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          <AlertCircle className="w-4 h-4 text-[#D94E67] shrink-0" />
           <span>{localError}</span>
         </div>
       )}
@@ -248,16 +248,16 @@ export function ParticipantQuestionForm({
       {(localAckMessage || (effectiveStatus?.hasSubmitted && !canSubmitMore)) && (
         <div
           role="status"
-          className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-800/70 text-emerald-300 text-xs flex items-center justify-between gap-2"
+          className="p-3 rounded-xl bg-[#E8F6F0] border border-[#CBEAD9] text-[#1D6B4F] text-xs flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#1F9D76] shrink-0" />
             <span>
               {localAckMessage || 'Your response has been recorded.'}
             </span>
           </div>
           {maxAllowed > 1 && (
-            <span className="font-mono text-[11px] text-emerald-400 shrink-0">
+            <span className="font-mono text-[11px] text-[#1D6B4F] shrink-0">
               {submittedCount}/{maxAllowed}
             </span>
           )}
@@ -268,7 +268,7 @@ export function ParticipantQuestionForm({
       {(question.type === 'MULTIPLE_CHOICE' || question.type === 'POLL') && (
         <div className="space-y-2">
           {allowMultiple && (
-            <p className="text-[11px] text-slate-400">Select one or more options:</p>
+            <p className="text-[11px] text-[#6E6D85]">Select one or more options:</p>
           )}
           {question.options.map((opt) => {
             const isSelected = selectedOptions.includes(opt.id);
@@ -280,15 +280,15 @@ export function ParticipantQuestionForm({
                 onClick={() => toggleOption(opt.id)}
                 className={`w-full p-3.5 rounded-xl border text-left text-sm flex items-center justify-between transition-all ${
                   isSelected
-                    ? 'border-brand-500 bg-brand-950/60 text-white shadow-sm shadow-brand-500/10'
-                    : 'border-slate-800 bg-slate-950/80 text-slate-200 hover:border-slate-700'
+                    ? 'border-[#5746F5] bg-[#EAF3FF]/70 text-[#34334B] font-medium shadow-xs'
+                    : 'border-[#E6E6F0] bg-white text-[#34334B] hover:border-[#CFCFE0]'
                 } ${!canSubmitMore ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
                 <span>{opt.text}</span>
                 {isSelected ? (
-                  <Check className="w-4 h-4 text-brand-400 shrink-0" />
+                  <Check className="w-4 h-4 text-[#5746F5] shrink-0" />
                 ) : (
-                  <Circle className="w-4 h-4 text-slate-600 shrink-0" />
+                  <Circle className="w-4 h-4 text-[#9B9AB0] shrink-0" />
                 )}
               </button>
             );
@@ -310,8 +310,8 @@ export function ParticipantQuestionForm({
                   onClick={() => toggleOption(opt.id)}
                   className={`p-4 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
                     isSelected
-                      ? 'border-brand-500 bg-brand-950/60 text-white'
-                      : 'border-slate-800 bg-slate-950/80 text-slate-300 hover:border-slate-700'
+                      ? 'border-[#5746F5] bg-[#EAF3FF] text-[#5746F5]'
+                      : 'border-[#E6E6F0] bg-white text-[#34334B] hover:border-[#CFCFE0]'
                   } ${!canSubmitMore ? 'opacity-70 cursor-not-allowed' : ''}`}
                 >
                   {opt.text}
@@ -332,8 +332,8 @@ export function ParticipantQuestionForm({
                   }}
                   className={`p-4 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
                     isSelected
-                      ? 'border-brand-500 bg-brand-950/60 text-white'
-                      : 'border-slate-800 bg-slate-950/80 text-slate-300 hover:border-slate-700'
+                      ? 'border-[#5746F5] bg-[#EAF3FF] text-[#5746F5]'
+                      : 'border-[#E6E6F0] bg-white text-[#34334B] hover:border-[#CFCFE0]'
                   } ${!canSubmitMore ? 'opacity-70 cursor-not-allowed' : ''}`}
                 >
                   {val ? 'True' : 'False'}
@@ -364,16 +364,16 @@ export function ParticipantQuestionForm({
                     aria-label={`Rate ${val}`}
                     className={`w-11 h-11 rounded-xl border font-bold text-sm flex flex-col items-center justify-center transition-all ${
                       isSelected
-                        ? 'border-amber-400 bg-amber-950/70 text-amber-300 scale-105'
+                        ? 'border-[#C98A1C] bg-[#FFF7DC] text-[#7F5A12] scale-105'
                         : isHighlighted
-                          ? 'border-amber-500/40 bg-amber-950/30 text-amber-300'
-                          : 'border-slate-800 bg-slate-950/80 text-slate-300 hover:border-slate-700'
+                          ? 'border-[#F2E2A9] bg-[#FFF7DC]/60 text-[#C98A1C]'
+                          : 'border-[#E6E6F0] bg-white text-[#34334B] hover:border-[#CFCFE0]'
                     } ${!canSubmitMore ? 'opacity-70 cursor-not-allowed' : ''}`}
                   >
                     {maxRating <= 5 ? (
                       <Star
                         className={`w-4 h-4 ${
-                          isHighlighted ? 'text-amber-400 fill-amber-400' : 'text-slate-500'
+                          isHighlighted ? 'text-[#C98A1C] fill-[#C98A1C]' : 'text-[#9B9AB0]'
                         }`}
                       />
                     ) : null}
@@ -384,7 +384,7 @@ export function ParticipantQuestionForm({
             )}
           </div>
           {(settings.lowLabel || settings.highLabel) && (
-            <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+            <div className="flex items-center justify-between text-[11px] text-[#6E6D85] px-1">
               <span>{settings.lowLabel || 'Low'}</span>
               <span>{settings.highLabel || 'High'}</span>
             </div>
@@ -408,7 +408,7 @@ export function ParticipantQuestionForm({
               maxLength={maxChars}
               disabled={!canSubmitMore || submitting}
               placeholder="Enter a word or short phrase..."
-              className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-brand-500"
+              className="w-full px-4 py-3 rounded-xl bg-white border border-[#E6E6F0] text-sm text-[#34334B] placeholder-[#9B9AB0] focus:outline-none focus:border-[#5746F5] focus:ring-2 focus:ring-[#5746F5]/15"
             />
           ) : (
             <textarea
@@ -425,11 +425,11 @@ export function ParticipantQuestionForm({
                   ? 'Ask a question for the presenter...'
                   : settings.placeholder || 'Share your thoughts...'
               }
-              className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-brand-500 resize-none"
+              className="w-full px-4 py-3 rounded-xl bg-white border border-[#E6E6F0] text-sm text-[#34334B] placeholder-[#9B9AB0] focus:outline-none focus:border-[#5746F5] focus:ring-2 focus:ring-[#5746F5]/15 resize-none"
             />
           )}
 
-          <div className="flex items-center justify-between text-[11px] text-slate-500">
+          <div className="flex items-center justify-between text-[11px] text-[#6E6D85]">
             <span>
               {question.type === 'WORD_CLOUD' && maxAllowed > 1
                 ? `${Math.max(0, maxAllowed - submittedCount)} entries remaining`
@@ -443,13 +443,13 @@ export function ParticipantQuestionForm({
           </div>
 
           {question.type === 'Q_AND_A' && settings.allowAnonymous !== false && (
-            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+            <label className="flex items-center gap-2 text-xs text-[#34334B] cursor-pointer pt-1">
               <input
                 type="checkbox"
                 checked={isAnonymous}
                 onChange={(e) => setIsAnonymous(e.target.checked)}
                 disabled={!canSubmitMore || submitting}
-                className="w-4 h-4 rounded border-slate-700 bg-slate-900 text-brand-500"
+                className="w-4 h-4 rounded border-[#CFCFE0] text-[#5746F5]"
               />
               <span>Submit anonymously</span>
             </label>
@@ -475,7 +475,7 @@ export function ParticipantQuestionForm({
         </Button>
 
         {!canSubmitMore && (
-          <p className="text-[11px] text-slate-500 text-center">
+          <p className="text-[11px] text-[#6E6D85] text-center">
             No further submissions allowed for this question.
           </p>
         )}

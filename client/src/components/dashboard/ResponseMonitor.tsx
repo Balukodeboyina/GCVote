@@ -100,23 +100,23 @@ export function ResponseMonitor({
   return (
     <div
       data-testid="presenter-response-monitor"
-      className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-4"
+      className="p-4 rounded-xl bg-white border border-[#E6E6F0] shadow-soft space-y-4"
     >
       {/* Header & Metrics */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <BarChart3 className="w-4 h-4 text-brand-400" />
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          <BarChart3 className="w-4 h-4 text-[#5746F5]" />
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#34334B]">
             Live Results &amp; Analytics
           </h4>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 font-semibold">
+          <span className="px-2.5 py-1 rounded-lg bg-[#EAF3FF] border border-[#CFE1FA] text-[#28568C] font-semibold">
             {totalResponses} {totalResponses === 1 ? 'response' : 'responses'}
           </span>
           {denom > 0 && (
-            <span className="px-2.5 py-1 rounded-lg bg-brand-950/70 border border-brand-800/60 text-brand-300 font-semibold flex items-center gap-1">
+            <span className="px-2.5 py-1 rounded-lg bg-[#E8F6F0] border border-[#CBEAD9] text-[#1D6B4F] font-semibold flex items-center gap-1">
               <Users className="w-3 h-3" />
               {participationPct}% response rate
             </span>
@@ -125,7 +125,7 @@ export function ResponseMonitor({
       </div>
 
       {/* Presenter Controls: Visibility & Chart Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 pb-2 border-b border-slate-800/70">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 pb-2 border-b border-[#E6E6F0]">
         {onSetVisibility && (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <button
@@ -133,8 +133,8 @@ export function ResponseMonitor({
               onClick={() => onSetVisibility(!resultsVisible, revealAfterVote)}
               className={`px-2.5 py-1 rounded-lg border font-medium flex items-center gap-1.5 transition-colors ${
                 resultsVisible
-                  ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
-                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600'
+                  ? 'border-[#CBEAD9] bg-[#E8F6F0] text-[#1D6B4F]'
+                  : 'border-[#E6E6F0] bg-[#FAFAFD] text-[#6E6D85] hover:text-[#34334B]'
               }`}
             >
               {resultsVisible ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
@@ -146,8 +146,8 @@ export function ResponseMonitor({
               onClick={() => onSetVisibility(resultsVisible, !revealAfterVote)}
               className={`px-2.5 py-1 rounded-lg border font-medium transition-colors ${
                 revealAfterVote
-                  ? 'border-brand-500/70 bg-brand-950/60 text-brand-300'
-                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  ? 'border-[#CFE1FA] bg-[#EAF3FF] text-[#28568C]'
+                  : 'border-[#E6E6F0] bg-[#FAFAFD] text-[#6E6D85] hover:text-[#34334B]'
               }`}
             >
               {revealAfterVote ? 'Reveal After Vote: On' : 'Reveal After Vote: Off'}
@@ -156,7 +156,7 @@ export function ResponseMonitor({
         )}
 
         {isChoiceQuestion && (
-          <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+          <div className="flex items-center gap-1 bg-[#FAFAFD] p-0.5 rounded-lg border border-[#E6E6F0]">
             {CHART_TYPE_LABELS.map((ct) => (
               <button
                 key={ct.id}
@@ -164,8 +164,8 @@ export function ResponseMonitor({
                 onClick={() => setChartType(ct.id)}
                 className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
                   chartType === ct.id
-                    ? 'bg-brand-500 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#5746F5] text-white'
+                    : 'text-[#6E6D85] hover:text-[#34334B]'
                 }`}
               >
                 {ct.label}
@@ -177,7 +177,7 @@ export function ResponseMonitor({
 
       {/* Type-Specific Summary */}
       {!activeSummary || totalResponses === 0 ? (
-        <div className="py-5 text-center text-xs text-slate-500 border border-dashed border-slate-800/80 rounded-lg">
+        <div className="py-5 text-center text-xs text-[#6E6D85] border border-dashed border-[#E6E6F0] rounded-lg bg-[#FAFAFD]">
           Waiting for participant responses to this question...
         </div>
       ) : (

@@ -373,22 +373,22 @@ export function PresentationEditor({ presentation, onBack }: PresentationEditorP
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] w-full bg-slate-950 text-slate-100 overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-64px)] w-full bg-[#FAFAFD] text-[#34334B] overflow-hidden">
       {/* Top Bar Navigation & Header */}
-      <div className="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between shrink-0">
+      <div className="h-14 border-b border-[#E6E6F0] bg-white px-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <Button
             size="sm"
             variant="ghost"
             onClick={onBack}
-            className="text-slate-400 hover:text-white px-2 text-xs gap-1.5"
+            className="text-[#6E6D85] hover:text-[#34334B] px-2 text-xs gap-1.5"
           >
             <ArrowLeft className="w-4 h-4" />
             Dashboard
           </Button>
-          <div className="h-4 w-px bg-slate-800" />
+          <div className="h-4 w-px bg-[#E6E6F0]" />
           <div className="flex items-center gap-2">
-            <h2 className="font-bold text-sm text-white max-w-xs sm:max-w-md truncate">
+            <h2 className="font-bold text-sm text-[#34334B] max-w-xs sm:max-w-md truncate">
               {presentation.title}
             </h2>
             <Badge variant="info">
@@ -400,24 +400,24 @@ export function PresentationEditor({ presentation, onBack }: PresentationEditorP
         {/* Save Status & Action */}
         <div className="flex items-center gap-3">
           {saveStatus === 'saving' && (
-            <span className="text-xs text-slate-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-brand-400 animate-ping" />
+            <span className="text-xs text-[#6E6D85] flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#5746F5] animate-ping" />
               Saving changes...
             </span>
           )}
           {saveStatus === 'saved' && (
-            <span className="text-xs text-emerald-400 flex items-center gap-1">
+            <span className="text-xs text-[#1D6B4F] flex items-center gap-1">
               <Check className="w-3.5 h-3.5" />
               All changes saved
             </span>
           )}
           {saveStatus === 'unsaved' && (
-            <span className="text-xs text-amber-400 flex items-center gap-1">
+            <span className="text-xs text-[#7F5A12] flex items-center gap-1">
               Unsaved changes
             </span>
           )}
           {saveStatus === 'error' && (
-            <span className="text-xs text-rose-400 flex items-center gap-1">
+            <span className="text-xs text-[#B93829] flex items-center gap-1">
               <AlertCircle className="w-3.5 h-3.5" />
               Save error
             </span>
@@ -438,12 +438,12 @@ export function PresentationEditor({ presentation, onBack }: PresentationEditorP
 
       {/* Error banner if present */}
       {errorMessage && (
-        <div className="px-4 py-2 bg-rose-950/80 border-b border-rose-800/80 text-rose-300 text-xs flex items-center justify-between">
+        <div className="px-4 py-2 bg-[#FFF1E5] border-b border-[#F7D7BE] text-[#B93829] text-xs flex items-center justify-between">
           <span>{errorMessage}</span>
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="text-rose-400 hover:text-white font-bold ml-4"
+            className="text-[#B93829] hover:text-[#34334B] font-bold ml-4"
           >
             ✕
           </button>
@@ -452,8 +452,8 @@ export function PresentationEditor({ presentation, onBack }: PresentationEditorP
 
       {/* Main 3-Panel Content Area */}
       {loading ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-slate-400">
-          <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-400 rounded-full animate-spin mb-3" />
+        <div className="flex-1 flex flex-col items-center justify-center text-[#6E6D85]">
+          <div className="w-8 h-8 border-2 border-[#5746F5]/20 border-t-[#5746F5] rounded-full animate-spin mb-3" />
           <p className="text-xs">Loading presentation slides...</p>
         </div>
       ) : (

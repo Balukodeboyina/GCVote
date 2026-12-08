@@ -20,14 +20,14 @@ import {
 } from 'lucide-react';
 
 const CHART_COLORS = [
-  '#6366f1', // indigo
-  '#10b981', // emerald
-  '#f59e0b', // amber
-  '#ec4899', // pink
-  '#06b6d4', // cyan
-  '#8b5cf6', // violet
-  '#f97316', // orange
-  '#14b8a6', // teal
+  '#5746F5', // Primary Indigo
+  '#1F9D76', // Sage Teal
+  '#D9822B', // Warm Peach Accent
+  '#3B7DDD', // Powder Blue Accent
+  '#C98A1C', // Champagne Gold
+  '#D94E67', // Soft Coral
+  '#4F46E5', // Indigo Variant
+  '#0D9488', // Mint Deep
 ];
 
 export function ChoiceChart({
@@ -45,12 +45,12 @@ export function ChoiceChart({
         {options.map((opt, idx) => (
           <div key={opt.optionId} className="space-y-1">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-200 font-medium truncate pr-2">{opt.text}</span>
-              <span className="text-slate-400 font-mono shrink-0">
+              <span className="text-[#34334B] font-medium truncate pr-2">{opt.text}</span>
+              <span className="text-[#6E6D85] font-mono shrink-0">
                 {opt.count} ({opt.percentage}%)
               </span>
             </div>
-            <div className="h-3 rounded-full bg-slate-900 overflow-hidden border border-slate-800/60">
+            <div className="h-3 rounded-full bg-[#FAFAFD] overflow-hidden border border-[#E6E6F0]">
               <div
                 className="h-full transition-all duration-300 rounded-full"
                 style={{
@@ -69,12 +69,15 @@ export function ChoiceChart({
     const maxCount = Math.max(1, ...options.map((o) => o.count));
     return (
       <div className="space-y-3" data-testid="chart-vertical-bar">
-        <div className="h-44 flex items-end justify-around gap-3 pt-4 px-2 border-b border-slate-800">
+        <div className="h-44 flex items-end justify-around gap-3 pt-4 px-2 border-b border-[#E6E6F0]">
           {options.map((opt, idx) => {
             const heightPct = Math.round((opt.count / maxCount) * 100);
             return (
-              <div key={opt.optionId} className="flex-1 flex flex-col items-center h-full justify-end gap-1.5 max-w-[80px]">
-                <span className="text-[11px] font-mono text-slate-300">
+              <div
+                key={opt.optionId}
+                className="flex-1 flex flex-col items-center h-full justify-end gap-1.5 max-w-[80px]"
+              >
+                <span className="text-[11px] font-mono text-[#34334B]">
                   {opt.count} ({opt.percentage}%)
                 </span>
                 <div className="w-full flex-1 flex items-end">
@@ -94,7 +97,7 @@ export function ChoiceChart({
           {options.map((opt) => (
             <span
               key={opt.optionId}
-              className="flex-1 text-center text-[11px] text-slate-300 truncate max-w-[80px]"
+              className="flex-1 text-center text-[11px] text-[#34334B] font-medium truncate max-w-[80px]"
               title={opt.text}
             >
               {opt.text}
@@ -124,7 +127,7 @@ export function ChoiceChart({
               cy="70"
               r={radius}
               fill="transparent"
-              stroke="#1e293b"
+              stroke="#E6E6F0"
               strokeWidth={chartType === 'donut' ? 22 : 52}
             />
           ) : (
@@ -158,8 +161,8 @@ export function ChoiceChart({
         </svg>
         {chartType === 'donut' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-lg font-extrabold text-white">{totalResponses}</span>
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider">Votes</span>
+            <span className="text-lg font-extrabold text-[#34334B]">{totalResponses}</span>
+            <span className="text-[10px] text-[#6E6D85] uppercase tracking-wider">Votes</span>
           </div>
         )}
       </div>
@@ -172,9 +175,9 @@ export function ChoiceChart({
                 className="w-2.5 h-2.5 rounded-sm shrink-0"
                 style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
               />
-              <span className="text-slate-200 truncate">{opt.text}</span>
+              <span className="text-[#34334B] font-medium truncate">{opt.text}</span>
             </div>
-            <span className="font-mono text-slate-400 shrink-0 ml-2">
+            <span className="font-mono text-[#6E6D85] shrink-0 ml-2">
               {opt.count} ({opt.percentage}%)
             </span>
           </div>
@@ -192,30 +195,30 @@ export function TrueFalseChart({ options }: { options: OptionVoteSummary[] }) {
     <div className="space-y-3" data-testid="chart-true-false">
       {trueOpt && falseOpt && (
         <>
-          <div className="h-4 rounded-full bg-slate-900 overflow-hidden flex border border-slate-800">
+          <div className="h-4 rounded-full bg-[#FAFAFD] overflow-hidden flex border border-[#E6E6F0]">
             <div
-              className="h-full bg-emerald-500 transition-all duration-300"
+              className="h-full bg-[#1F9D76] transition-all duration-300"
               style={{ width: `${trueOpt.percentage}%` }}
             />
             <div
-              className="h-full bg-rose-500 transition-all duration-300"
+              className="h-full bg-[#D94E67] transition-all duration-300"
               style={{ width: `${falseOpt.percentage}%` }}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/50">
-              <div className="text-xs font-semibold text-emerald-300">{trueOpt.text}</div>
-              <div className="text-lg font-extrabold text-white mt-0.5">
+            <div className="p-3 rounded-xl bg-[#E8F6F0] border border-[#CBEAD9]">
+              <div className="text-xs font-semibold text-[#1D6B4F]">{trueOpt.text}</div>
+              <div className="text-lg font-extrabold text-[#34334B] mt-0.5">
                 {trueOpt.percentage}%
               </div>
-              <div className="text-[11px] text-slate-400 font-mono">{trueOpt.count} votes</div>
+              <div className="text-[11px] text-[#1D6B4F] font-mono">{trueOpt.count} votes</div>
             </div>
-            <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-800/50">
-              <div className="text-xs font-semibold text-rose-300">{falseOpt.text}</div>
-              <div className="text-lg font-extrabold text-white mt-0.5">
+            <div className="p-3 rounded-xl bg-[#FFF1E5] border border-[#F7D7BE]">
+              <div className="text-xs font-semibold text-[#B93829]">{falseOpt.text}</div>
+              <div className="text-lg font-extrabold text-[#34334B] mt-0.5">
                 {falseOpt.percentage}%
               </div>
-              <div className="text-[11px] text-slate-400 font-mono">{falseOpt.count} votes</div>
+              <div className="text-[11px] text-[#B93829] font-mono">{falseOpt.count} votes</div>
             </div>
           </div>
         </>
@@ -234,28 +237,28 @@ export function RatingAnalyticsChart({
   return (
     <div className="space-y-3" data-testid="chart-rating">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400">Average</div>
-          <div className="text-base font-extrabold text-amber-400 flex items-center gap-1 mt-0.5">
-            <Star className="w-3.5 h-3.5 fill-amber-400" />
+        <div className="p-2.5 rounded-xl bg-[#FFF7DC] border border-[#F2E2A9]">
+          <div className="text-[10px] uppercase tracking-wider text-[#7F5A12]">Average</div>
+          <div className="text-base font-extrabold text-[#34334B] flex items-center gap-1 mt-0.5">
+            <Star className="w-3.5 h-3.5 text-[#C98A1C] fill-[#C98A1C]" />
             {rating.average} / {rating.maxValue}
           </div>
         </div>
-        <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400">Total Ratings</div>
-          <div className="text-base font-extrabold text-white mt-0.5">
+        <div className="p-2.5 rounded-xl bg-[#EAF3FF] border border-[#CFE1FA]">
+          <div className="text-[10px] uppercase tracking-wider text-[#28568C]">Total Ratings</div>
+          <div className="text-base font-extrabold text-[#34334B] mt-0.5">
             {rating.totalRatings ?? 0}
           </div>
         </div>
-        <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400">Lowest</div>
-          <div className="text-base font-extrabold text-slate-200 mt-0.5">
+        <div className="p-2.5 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0]">
+          <div className="text-[10px] uppercase tracking-wider text-[#6E6D85]">Lowest</div>
+          <div className="text-base font-extrabold text-[#34334B] mt-0.5">
             {rating.minRating ?? '—'}
           </div>
         </div>
-        <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400">Highest</div>
-          <div className="text-base font-extrabold text-slate-200 mt-0.5">
+        <div className="p-2.5 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0]">
+          <div className="text-[10px] uppercase tracking-wider text-[#6E6D85]">Highest</div>
+          <div className="text-base font-extrabold text-[#34334B] mt-0.5">
             {rating.maxRating ?? '—'}
           </div>
         </div>
@@ -266,14 +269,14 @@ export function RatingAnalyticsChart({
           const widthPct = Math.round((item.count / maxDistCount) * 100);
           return (
             <div key={item.value} className="flex items-center gap-2 text-xs">
-              <span className="w-6 font-mono text-slate-300 text-right">{item.value}★</span>
-              <div className="flex-1 h-2.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800/60">
+              <span className="w-6 font-mono text-[#34334B] text-right">{item.value}★</span>
+              <div className="flex-1 h-2.5 rounded-full bg-[#FAFAFD] overflow-hidden border border-[#E6E6F0]">
                 <div
-                  className="h-full bg-amber-400 transition-all duration-300"
+                  className="h-full bg-[#C98A1C] transition-all duration-300"
                   style={{ width: `${item.count > 0 ? Math.max(4, widthPct) : 0}%` }}
                 />
               </div>
-              <span className="w-16 font-mono text-[11px] text-slate-400 text-right">
+              <span className="w-16 font-mono text-[11px] text-[#6E6D85] text-right">
                 {item.count} ({item.percentage ?? 0}%)
               </span>
             </div>
@@ -290,7 +293,7 @@ export function WordCloudChart({ terms }: { terms: WordCloudTermSummary[] }) {
   return (
     <div
       data-testid="chart-word-cloud"
-      className="p-4 rounded-xl bg-slate-900/50 border border-slate-800/80 flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 min-h-[120px]"
+      className="p-4 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0] flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 min-h-[120px]"
     >
       {terms.map((term, idx) => {
         const ratio = term.count / maxCount;
@@ -367,7 +370,7 @@ export function OpenTextViewer({
     <div className="space-y-3" data-testid="open-text-viewer">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#6E6D85] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -376,26 +379,26 @@ export function OpenTextViewer({
               setPage(1);
             }}
             placeholder="Search responses..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-500"
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B] placeholder-[#9B9AB0] focus:outline-none focus:border-[#5746F5]"
           />
         </div>
-        <span className="text-[11px] text-slate-400 font-mono shrink-0">{total} matching</span>
+        <span className="text-[11px] text-[#6E6D85] font-mono shrink-0">{total} matching</span>
       </div>
 
       {items.length === 0 ? (
-        <div className="py-4 text-center text-xs text-slate-500">No matching responses.</div>
+        <div className="py-4 text-center text-xs text-[#6E6D85]">No matching responses.</div>
       ) : (
         <div className="space-y-2 max-h-60 overflow-y-auto">
           {items.map((item) => (
             <div
               key={item.id}
-              className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800/80 text-xs text-slate-200 space-y-1"
+              className="p-2.5 rounded-lg bg-[#FAFAFD] border border-[#E6E6F0] text-xs text-[#34334B] space-y-1"
             >
               <div className="flex items-start gap-2">
-                <MessageSquare className="w-3.5 h-3.5 text-brand-400 shrink-0 mt-0.5" />
+                <MessageSquare className="w-3.5 h-3.5 text-[#5746F5] shrink-0 mt-0.5" />
                 <span className="break-words">{item.text}</span>
               </div>
-              <div className="text-[10px] text-slate-500 pl-5">
+              <div className="text-[10px] text-[#6E6D85] pl-5">
                 {new Date(item.createdAt).toLocaleTimeString([], {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -408,12 +411,12 @@ export function OpenTextViewer({
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
+        <div className="flex items-center justify-between text-xs text-[#6E6D85] pt-1">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-2 py-1 rounded bg-slate-900 border border-slate-800 disabled:opacity-40 flex items-center gap-1"
+            className="px-2 py-1 rounded bg-white border border-[#E6E6F0] disabled:opacity-40 flex items-center gap-1"
           >
             <ChevronLeft className="w-3 h-3" />
             Prev
@@ -425,7 +428,7 @@ export function OpenTextViewer({
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="px-2 py-1 rounded bg-slate-900 border border-slate-800 disabled:opacity-40 flex items-center gap-1"
+            className="px-2 py-1 rounded bg-white border border-[#E6E6F0] disabled:opacity-40 flex items-center gap-1"
           >
             Next
             <ChevronRight className="w-3 h-3" />
@@ -455,13 +458,13 @@ export function QnaManagementPanel({
   return (
     <div className="space-y-3" data-testid="qna-management-panel">
       <div className="flex items-center justify-between text-xs">
-        <span className="text-slate-400">{questions.length} audience questions</span>
-        <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+        <span className="text-[#6E6D85]">{questions.length} audience questions</span>
+        <div className="flex items-center gap-1 bg-[#FAFAFD] p-0.5 rounded-lg border border-[#E6E6F0]">
           <button
             type="button"
             onClick={() => setSortBy('top')}
             className={`px-2 py-1 rounded-md text-[11px] font-medium ${
-              sortBy === 'top' ? 'bg-brand-500 text-white' : 'text-slate-400 hover:text-white'
+              sortBy === 'top' ? 'bg-[#5746F5] text-white' : 'text-[#6E6D85] hover:text-[#34334B]'
             }`}
           >
             Most Upvoted
@@ -470,7 +473,7 @@ export function QnaManagementPanel({
             type="button"
             onClick={() => setSortBy('newest')}
             className={`px-2 py-1 rounded-md text-[11px] font-medium ${
-              sortBy === 'newest' ? 'bg-brand-500 text-white' : 'text-slate-400 hover:text-white'
+              sortBy === 'newest' ? 'bg-[#5746F5] text-white' : 'text-[#6E6D85] hover:text-[#34334B]'
             }`}
           >
             Newest
@@ -484,21 +487,21 @@ export function QnaManagementPanel({
             key={q.id}
             className={`p-3 rounded-xl border text-xs space-y-2 ${
               q.isHidden
-                ? 'bg-slate-950/50 border-slate-800/50 opacity-60'
+                ? 'bg-[#FAFAFD] border-[#E6E6F0] opacity-60'
                 : q.isAnswered
-                  ? 'bg-emerald-950/20 border-emerald-800/50'
-                  : 'bg-slate-900/70 border-slate-800/80'
+                  ? 'bg-[#E8F6F0]/60 border-[#CBEAD9]'
+                  : 'bg-white border-[#E6E6F0]'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-slate-200 font-medium break-words">{q.questionText}</p>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-brand-300 font-mono text-[11px] shrink-0">
+              <p className="text-[#34334B] font-medium break-words">{q.questionText}</p>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EAF3FF] border border-[#CFE1FA] text-[#5746F5] font-mono text-[11px] shrink-0">
                 <ThumbsUp className="w-3 h-3" />
                 {q.upvotesCount}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6E6D85]">
               <span>
                 {q.authorName} •{' '}
                 {new Date(q.createdAt).toLocaleTimeString([], {
@@ -506,10 +509,10 @@ export function QnaManagementPanel({
                   minute: '2-digit',
                 })}
                 {q.isAnswered && (
-                  <span className="ml-2 text-emerald-400 font-semibold">Answered</span>
+                  <span className="ml-2 text-[#1D6B4F] font-semibold">Answered</span>
                 )}
                 {q.isHidden && (
-                  <span className="ml-2 text-rose-400 font-semibold">Hidden</span>
+                  <span className="ml-2 text-[#B93829] font-semibold">Hidden</span>
                 )}
               </span>
 
@@ -520,8 +523,8 @@ export function QnaManagementPanel({
                     onClick={() => onModerate(q.id, { isAnswered: !q.isAnswered })}
                     className={`px-2 py-1 rounded border text-[11px] flex items-center gap-1 ${
                       q.isAnswered
-                        ? 'border-emerald-700 bg-emerald-950/60 text-emerald-300'
-                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600'
+                        ? 'border-[#CBEAD9] bg-[#E8F6F0] text-[#1D6B4F]'
+                        : 'border-[#E6E6F0] bg-white text-[#34334B] hover:border-[#CFCFE0]'
                     }`}
                   >
                     <CheckCircle2 className="w-3 h-3" />
@@ -532,8 +535,8 @@ export function QnaManagementPanel({
                     onClick={() => onModerate(q.id, { isHidden: !q.isHidden })}
                     className={`px-2 py-1 rounded border text-[11px] flex items-center gap-1 ${
                       q.isHidden
-                        ? 'border-rose-700 bg-rose-950/60 text-rose-300'
-                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600'
+                        ? 'border-[#F7D7BE] bg-[#FFF1E5] text-[#B93829]'
+                        : 'border-[#E6E6F0] bg-white text-[#34334B] hover:border-[#CFCFE0]'
                     }`}
                   >
                     {q.isHidden ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}

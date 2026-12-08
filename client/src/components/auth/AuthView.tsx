@@ -59,9 +59,9 @@ export function AuthView() {
 
   return (
     <div className="w-full max-w-md mx-auto">
-      <Card className="p-8 border-slate-800 bg-slate-900/90 shadow-2xl">
+      <Card className="p-8 bg-white border-[#E6E6F0] shadow-soft">
         {/* Mode Selector Tabs */}
-        <div className="flex rounded-lg bg-slate-950/80 p-1 mb-6 border border-slate-800">
+        <div className="flex rounded-xl bg-[#FAFAFD] p-1 mb-6 border border-[#E6E6F0]">
           <button
             type="button"
             onClick={() => {
@@ -69,10 +69,10 @@ export function AuthView() {
               clearError();
               setLocalValidation(null);
             }}
-            className={`flex-1 py-2 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-2 ${
               mode === 'login'
-                ? 'bg-brand-500 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#5746F5] text-white shadow-sm'
+                : 'text-[#6E6D85] hover:text-[#34334B]'
             }`}
           >
             <LogIn className="w-4 h-4" />
@@ -85,10 +85,10 @@ export function AuthView() {
               clearError();
               setLocalValidation(null);
             }}
-            className={`flex-1 py-2 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-2 ${
               mode === 'register'
-                ? 'bg-brand-500 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#5746F5] text-white shadow-sm'
+                : 'text-[#6E6D85] hover:text-[#34334B]'
             }`}
           >
             <UserPlus className="w-4 h-4" />
@@ -98,10 +98,10 @@ export function AuthView() {
 
         {/* Title */}
         <div className="mb-6 text-center">
-          <h2 className="text-xl font-bold text-white">
+          <h2 className="text-xl font-bold text-[#34334B]">
             {mode === 'login' ? 'Welcome Back Presenter' : 'Create Presenter Account'}
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-[#6E6D85] mt-1">
             {mode === 'login'
               ? 'Sign in to access your presentations and live controls'
               : 'Register to host live polls and interactive presentations'}
@@ -110,8 +110,8 @@ export function AuthView() {
 
         {/* Error Alert */}
         {activeError && (
-          <div className="mb-5 p-3.5 rounded-lg bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs flex items-start gap-2.5 animate-fadeIn">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          <div className="mb-5 p-3.5 rounded-xl bg-[#FFF1E5] border border-[#F7D7BE] text-[#B93829] text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-[#D94E67] shrink-0 mt-0.5" />
             <div className="flex-1">{activeError}</div>
           </div>
         )}
@@ -120,7 +120,7 @@ export function AuthView() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[#34334B] mb-1.5">
                 Full Name
               </label>
               <input
@@ -128,14 +128,14 @@ export function AuthView() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Dr. Alex Morgan"
-                className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E6E6F0] text-[#34334B] placeholder-[#9B9AB0] text-sm focus:outline-none focus:border-[#5746F5] focus:ring-2 focus:ring-[#5746F5]/15 transition-colors"
                 disabled={submitting}
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-[#34334B] mb-1.5">
               Email Address
             </label>
             <input
@@ -143,18 +143,18 @@ export function AuthView() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="presenter@example.com"
-              className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E6E6F0] text-[#34334B] placeholder-[#9B9AB0] text-sm focus:outline-none focus:border-[#5746F5] focus:ring-2 focus:ring-[#5746F5]/15 transition-colors"
               disabled={submitting}
             />
           </div>
 
           <div>
             <div className="flex justify-between items-center mb-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-[#34334B]">
                 Password
               </label>
               {mode === 'register' && (
-                <span className="text-[11px] text-slate-500">Min. 8 characters</span>
+                <span className="text-[11px] text-[#6E6D85]">Min. 8 characters</span>
               )}
             </div>
             <input
@@ -162,7 +162,7 @@ export function AuthView() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"
-              className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E6E6F0] text-[#34334B] placeholder-[#9B9AB0] text-sm focus:outline-none focus:border-[#5746F5] focus:ring-2 focus:ring-[#5746F5]/15 transition-colors"
               disabled={submitting}
             />
           </div>
@@ -188,13 +188,13 @@ export function AuthView() {
         </form>
 
         {/* Quick Demo Helper */}
-        <div className="mt-6 pt-5 border-t border-slate-800/80 text-center">
+        <div className="mt-6 pt-5 border-t border-[#E6E6F0] text-center">
           <button
             type="button"
             onClick={handleQuickDemo}
-            className="inline-flex items-center gap-1.5 text-xs text-brand-400 hover:text-brand-300 font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-[#5746F5] hover:text-[#4838DB] font-medium transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 text-brand-400" />
+            <Sparkles className="w-3.5 h-3.5 text-[#5746F5]" />
             Quick-Fill Demo Credentials
           </button>
         </div>

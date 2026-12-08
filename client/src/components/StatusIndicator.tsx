@@ -42,18 +42,18 @@ export function StatusIndicator() {
       <Card className="flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-slate-800 text-brand-400">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-[#EAF3FF] text-[#28568C] border border-[#CFE1FA]">
                 <Server className="w-5 h-5" />
               </div>
-              <h3 className="font-semibold text-lg text-slate-100">Backend API</h3>
+              <h3 className="font-semibold text-lg text-[#34334B]">Backend API</h3>
             </div>
             {health?.status === 'ok' ? (
               <Badge variant="success" className="gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Operational
               </Badge>
             ) : healthError ? (
-              <Badge variant="default" className="text-rose-400 border-rose-800/60 bg-rose-950/80 gap-1">
+              <Badge variant="default" className="text-[#B93829] border-[#F7D7BE] bg-[#FFF1E5] gap-1">
                 <XCircle className="w-3.5 h-3.5" /> Unreachable
               </Badge>
             ) : (
@@ -61,29 +61,29 @@ export function StatusIndicator() {
             )}
           </div>
 
-          <div className="space-y-2 text-sm text-slate-300">
-            <div className="flex justify-between py-1 border-b border-slate-800/60">
-              <span className="text-slate-400">Service</span>
+          <div className="space-y-2 text-sm text-[#34334B]">
+            <div className="flex justify-between py-1.5 border-b border-[#E6E6F0]">
+              <span className="text-[#6E6D85]">Service</span>
               <span className="font-mono text-xs">{health?.service || 'PulseVote API'}</span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800/60">
-              <span className="text-slate-400">Version</span>
+            <div className="flex justify-between py-1.5 border-b border-[#E6E6F0]">
+              <span className="text-[#6E6D85]">Version</span>
               <span className="font-mono text-xs">{health?.version || 'v0.1.0'}</span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800/60">
-              <span className="text-slate-400">Server Uptime</span>
+            <div className="flex justify-between py-1.5 border-b border-[#E6E6F0]">
+              <span className="text-[#6E6D85]">Server Uptime</span>
               <span className="font-mono text-xs">
                 {health?.uptimeSeconds !== undefined ? `${health.uptimeSeconds}s` : '—'}
               </span>
             </div>
-            <div className="flex justify-between py-1">
-              <span className="text-slate-400">Active DB Mode</span>
-              <span className="font-mono text-xs text-sky-400">SQLite (Local Zero-Config)</span>
+            <div className="flex justify-between py-1.5">
+              <span className="text-[#6E6D85]">Active DB Mode</span>
+              <span className="font-mono text-xs text-[#28568C] font-medium">SQLite (Local Zero-Config)</span>
             </div>
           </div>
         </div>
 
-        <div className="pt-4 mt-4 border-t border-slate-800/60 flex items-center justify-between">
+        <div className="pt-4 mt-4 border-t border-[#E6E6F0] flex items-center justify-between">
           <Button
             size="sm"
             variant="outline"
@@ -94,7 +94,7 @@ export function StatusIndicator() {
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loadingHealth ? 'animate-spin' : ''}`} />
             Refresh Health
           </Button>
-          <span className="text-[11px] text-slate-500">Auto-polls every 15s</span>
+          <span className="text-[11px] text-[#6E6D85]">Auto-polls every 15s</span>
         </div>
       </Card>
 
@@ -102,52 +102,52 @@ export function StatusIndicator() {
       <Card className="flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-slate-800 text-pulse-violet">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-[#F1EDFF] text-[#5746F5] border border-[#E0D7FF]">
                 <Wifi className="w-5 h-5" />
               </div>
-              <h3 className="font-semibold text-lg text-slate-100">WebSocket Engine</h3>
+              <h3 className="font-semibold text-lg text-[#34334B]">WebSocket Engine</h3>
             </div>
             {isConnected ? (
               <Badge variant="success" className="gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping mr-0.5" /> Connected
+                <span className="w-2 h-2 rounded-full bg-[#1F9D76] animate-ping mr-0.5" /> Connected
               </Badge>
             ) : (
-              <Badge variant="default" className="text-amber-400 border-amber-800/60 bg-amber-950/80 gap-1">
+              <Badge variant="warning" className="gap-1">
                 Connecting...
               </Badge>
             )}
           </div>
 
-          <div className="space-y-2 text-sm text-slate-300">
-            <div className="flex justify-between py-1 border-b border-slate-800/60">
-              <span className="text-slate-400">Protocol</span>
+          <div className="space-y-2 text-sm text-[#34334B]">
+            <div className="flex justify-between py-1.5 border-b border-[#E6E6F0]">
+              <span className="text-[#6E6D85]">Protocol</span>
               <span className="font-mono text-xs">Socket.IO (v4)</span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800/60">
-              <span className="text-slate-400">Socket ID</span>
-              <span className="font-mono text-xs truncate max-w-[160px] text-slate-400">
+            <div className="flex justify-between py-1.5 border-b border-[#E6E6F0]">
+              <span className="text-[#6E6D85]">Socket ID</span>
+              <span className="font-mono text-xs truncate max-w-[160px] text-[#6E6D85]">
                 {socketId || 'Pending handshake...'}
               </span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800/60">
-              <span className="text-slate-400">Heartbeat Latency</span>
+            <div className="flex justify-between py-1.5 border-b border-[#E6E6F0]">
+              <span className="text-[#6E6D85]">Heartbeat Latency</span>
               <span className="font-mono text-xs">
                 {latencyMs !== null ? (
-                  <span className="text-emerald-400 font-semibold">{latencyMs} ms</span>
+                  <span className="text-[#1D6B4F] font-semibold">{latencyMs} ms</span>
                 ) : (
                   '—'
                 )}
               </span>
             </div>
-            <div className="flex justify-between py-1">
-              <span className="text-slate-400">Channel State</span>
-              <span className="font-mono text-xs text-brand-400">Bi-directional Ready</span>
+            <div className="flex justify-between py-1.5">
+              <span className="text-[#6E6D85]">Channel State</span>
+              <span className="font-mono text-xs text-[#5746F5] font-medium">Bi-directional Ready</span>
             </div>
           </div>
         </div>
 
-        <div className="pt-4 mt-4 border-t border-slate-800/60 flex items-center justify-between">
+        <div className="pt-4 mt-4 border-t border-[#E6E6F0] flex items-center justify-between">
           <Button
             size="sm"
             variant="primary"
@@ -158,7 +158,7 @@ export function StatusIndicator() {
             <Zap className="w-3.5 h-3.5 mr-1.5" />
             Send Test Ping
           </Button>
-          <span className="text-[11px] text-slate-500">Measures round-trip</span>
+          <span className="text-[11px] text-[#6E6D85]">Measures round-trip</span>
         </div>
       </Card>
     </div>

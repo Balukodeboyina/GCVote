@@ -19,29 +19,29 @@ export function DeleteConfirmModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-md rounded-2xl border border-rose-900/60 bg-slate-900 p-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#34334B]/30 backdrop-blur-sm animate-fadeIn">
+      <div className="w-full max-w-md rounded-2xl border border-[#F7D7BE] bg-white p-6 shadow-xl relative">
         <button
           onClick={onClose}
           disabled={isDeleting}
-          className="absolute top-5 right-5 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="absolute top-5 right-5 p-1.5 rounded-lg text-[#6E6D85] hover:text-[#34334B] hover:bg-[#FFF1E5] transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="flex items-start gap-4 mb-5">
-          <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-400 shrink-0">
+          <div className="p-3 rounded-xl bg-[#FFF1E5] border border-[#F7D7BE] text-[#B93829] shrink-0">
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-white mb-1">Delete Presentation</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Are you sure you want to delete <span className="text-slate-200 font-semibold">"{presentationTitle}"</span>? This action cannot be undone.
+            <h3 className="text-lg font-bold text-[#34334B] mb-1">Delete Presentation</h3>
+            <p className="text-xs text-[#6E6D85] leading-relaxed">
+              Are you sure you want to delete <span className="text-[#34334B] font-semibold">"{presentationTitle}"</span>? This action cannot be undone.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E6E6F0]">
           <Button
             type="button"
             variant="outline"
