@@ -88,6 +88,10 @@ model LiveSession {
   currentQuestionIndex Int                  @default(0) @map("current_question_index")
   resultsVisible       Boolean              @default(true) @map("results_visible")
   revealAfterVote      Boolean              @default(false) @map("reveal_after_vote")
+  leaderboardVisible   Boolean              @default(true) @map("leaderboard_visible")
+  questionStartedAt    DateTime?            @map("question_started_at")
+  questionClosesAt     DateTime?            @map("question_closes_at")
+  questionClosed       Boolean              @default(false) @map("question_closed")
   startedAt            DateTime?            @map("started_at")
   endedAt        DateTime?            @map("ended_at")
   createdAt      DateTime             @default(now()) @map("created_at")
@@ -111,6 +115,7 @@ model SessionParticipant {
   session              LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   displayName          String      @map("display_name")
   participantTokenHash String      @unique @map("participant_token_hash")
+  totalScore           Int         @default(0) @map("total_score")
   joinedAt             DateTime    @default(now()) @map("joined_at")
   lastSeenAt           DateTime           @default(now()) @map("last_seen_at")
   questionResponses    QuestionResponse[]
@@ -165,6 +170,9 @@ model QuestionResponse {
   isAnswered      Boolean            @default(false) @map("is_answered")
   isHidden        Boolean            @default(false) @map("is_hidden")
   upvotesCount    Int                @default(0) @map("upvotes_count")
+  isCorrect       Boolean?           @map("is_correct")
+  pointsAwarded   Int                @default(0) @map("points_awarded")
+  responseTimeMs  Int?               @map("response_time_ms")
   selectedOptions ResponseOption[]
   qnaUpvotes      QnaUpvote[]
   createdAt       DateTime           @default(now()) @map("created_at")

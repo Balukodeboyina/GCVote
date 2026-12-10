@@ -24,6 +24,10 @@ const AVAILABLE_TYPES: QuestionType[] = [
   'OPEN_TEXT',
   'WORD_CLOUD',
   'Q_AND_A',
+  'CONTENT_SLIDE',
+  'RANKING',
+  'GRID_2X2',
+  'POINTS_100',
 ];
 
 export function SlideSettings({
@@ -102,17 +106,82 @@ export function SlideSettings({
                   className="w-4 h-4 rounded border-[#CFCFE0] text-[#5746F5] focus:ring-[#5746F5]"
                 />
               </label>
+            </div>
+          )}
 
-              {question.type === 'MULTIPLE_CHOICE' && (
-                <label className="flex items-center justify-between text-xs text-[#34334B] cursor-pointer">
-                  <span>Has correct answer</span>
-                  <input
-                    type="checkbox"
-                    checked={s.hasCorrectAnswer || false}
-                    onChange={(e) => onUpdateSettings({ hasCorrectAnswer: e.target.checked })}
-                    className="w-4 h-4 rounded border-[#CFCFE0] text-[#5746F5] focus:ring-[#5746F5]"
-                  />
-                </label>
+          {/* Quiz Settings (Multiple Choice & True/False) */}
+          {(question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE') && (
+            <div className="pt-3 border-t border-[#E6E6F0] space-y-3">
+              <label className="flex items-center justify-between text-xs text-[#34334B] cursor-pointer">
+                <span>Quiz mode (scored)</span>
+                <input
+                  type="checkbox"
+                  checked={s.hasCorrectAnswer || s.isQuiz || false}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      hasCorrectAnswer: e.target.checked,
+                      isQuiz: e.target.checked,
+                    })
+                  }
+                  className="w-4 h-4 rounded border-[#CFCFE0] text-[#5746F5] focus:ring-[#5746F5]"
+                />
+              </label>
+
+              <div>
+                <label className="block text-[#6E6D85] mb-1">Question Time Limit</label>
+                <select
+                  value={s.timeLimitSeconds || 0}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    onUpdateSettings({ timeLimitSeconds: val > 0 ? val : undefined });
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                >
+                  <option value={0}>No time limit</option>
+                  <option value={10}>10 seconds</option>
+                  <option value={15}>15 seconds</option>
+                  <option value={20}>20 seconds</option>
+                  <option value={30}>30 seconds</option>
+                  <option value={45}>45 seconds</option>
+                  <option value={60}>60 seconds</option>
+                  <option value={90}>90 seconds</option>
+                  <option value={120}>120 seconds</option>
+                </select>
+              </div>
+
+              {(s.hasCorrectAnswer || s.isQuiz) && (
+                <>
+                  <div>
+                    <label className="block text-[#6E6D85] mb-1">Base Points</label>
+                    <select
+                      value={s.points || 1000}
+                      onChange={(e) =>
+                        onUpdateSettings({ points: parseInt(e.target.value, 10) })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                    >
+                      <option value={500}>500 pts</option>
+                      <option value={1000}>1,000 pts</option>
+                      <option value={2000}>2,000 pts</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[#6E6D85] mb-1">Scoring Rule</label>
+                    <select
+                      value={s.scoringRule || 'SPEED_BONUS'}
+                      onChange={(e) =>
+                        onUpdateSettings({
+                          scoringRule: e.target.value as 'SPEED_BONUS' | 'FIXED',
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                    >
+                      <option value="SPEED_BONUS">Speed Bonus (50%–100%)</option>
+                      <option value="FIXED">Fixed Points</option>
+                    </select>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -231,6 +300,120 @@ export function SlideSettings({
                   className="w-4 h-4 rounded border-[#CFCFE0] text-[#5746F5] focus:ring-[#5746F5]"
                 />
               </label>
+            </div>
+          )}
+
+          {/* Content Slide Settings */}
+          {question.type === 'CONTENT_SLIDE' && (
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[#6E6D85] mb-1">Slide Body / Rich Text</label>
+                <textarea
+                  rows={4}
+                  value={s.bodyText || ''}
+                  onChange={(e) => onUpdateSettings({ bodyText: e.target.value })}
+                  placeholder="Add key points, bullets (- item), or **bold** emphasis..."
+                  className="w-full px-2.5 py-2 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B] focus:outline-none focus:border-[#5746F5] resize-y"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[#6E6D85] mb-1">Optional Image URL</label>
+                <input
+                  type="url"
+                  value={s.imageUrl || ''}
+                  onChange={(e) => onUpdateSettings({ imageUrl: e.target.value })}
+                  placeholder="https://example.com/slide-image.png"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B] focus:outline-none focus:border-[#5746F5]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[#6E6D85] mb-1">Layout</label>
+                <select
+                  value={s.layout || 'CENTERED'}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      layout: e.target.value as 'CENTERED' | 'IMAGE_TOP' | 'SPLIT',
+                    })
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                >
+                  <option value="CENTERED">Centered Card</option>
+                  <option value="IMAGE_TOP">Image on Top</option>
+                  <option value="SPLIT">Split View</option>
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* 2x2 Grid Axis Settings */}
+          {question.type === 'GRID_2X2' && (
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[#6E6D85] mb-1">Horizontal (X) Axis Label</label>
+                <input
+                  type="text"
+                  value={s.xAxisLabel || ''}
+                  onChange={(e) => onUpdateSettings({ xAxisLabel: e.target.value })}
+                  placeholder="e.g. Effort / Feasibility"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[#6E6D85] mb-1">X Left Label</label>
+                  <input
+                    type="text"
+                    value={s.xLowLabel || ''}
+                    onChange={(e) => onUpdateSettings({ xLowLabel: e.target.value })}
+                    placeholder="Low"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#6E6D85] mb-1">X Right Label</label>
+                  <input
+                    type="text"
+                    value={s.xHighLabel || ''}
+                    onChange={(e) => onUpdateSettings({ xHighLabel: e.target.value })}
+                    placeholder="High"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[#6E6D85] mb-1">Vertical (Y) Axis Label</label>
+                <input
+                  type="text"
+                  value={s.yAxisLabel || ''}
+                  onChange={(e) => onUpdateSettings({ yAxisLabel: e.target.value })}
+                  placeholder="e.g. Impact / Value"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[#6E6D85] mb-1">Y Bottom Label</label>
+                  <input
+                    type="text"
+                    value={s.yLowLabel || ''}
+                    onChange={(e) => onUpdateSettings({ yLowLabel: e.target.value })}
+                    placeholder="Low"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#6E6D85] mb-1">Y Top Label</label>
+                  <input
+                    type="text"
+                    value={s.yHighLabel || ''}
+                    onChange={(e) => onUpdateSettings({ yHighLabel: e.target.value })}
+                    placeholder="High"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E6F0] text-xs text-[#34334B]"
+                  />
+                </div>
+              </div>
             </div>
           )}
         </div>

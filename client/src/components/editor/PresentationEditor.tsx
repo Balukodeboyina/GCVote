@@ -297,7 +297,12 @@ export function PresentationEditor({
         { text: 'True', isCorrect: false, orderIndex: 0 },
         { text: 'False', isCorrect: false, orderIndex: 1 },
       ];
-    } else if (newType === 'MULTIPLE_CHOICE' || newType === 'POLL') {
+    } else if (
+      newType === 'MULTIPLE_CHOICE' ||
+      newType === 'POLL' ||
+      newType === 'RANKING' ||
+      newType === 'POINTS_100'
+    ) {
       if (updatedOptions.length === 0) {
         updatedOptions = [
           { text: 'Option 1', isCorrect: false, orderIndex: 0 },

@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { LiveSessionSummary, SessionParticipantSummary, SessionStatus } from '@pulsevote/shared';
 import { useLiveSessionSocket } from '../../hooks/useLiveSessionSocket.js';
 import { ResponseMonitor } from './ResponseMonitor.js';
+import { LeaderboardPanel } from './LeaderboardPanel.js';
 import { Card } from '../ui/Card.js';
 import { Button } from '../ui/Button.js';
 import { Badge } from '../ui/Badge.js';
@@ -120,10 +121,15 @@ export function LiveSessionPanel({
     notifications,
     latencyMs,
     responseSummary,
+    quizTimer,
+    leaderboard,
     nextQuestion,
     previousQuestion,
     setResultsVisibility,
     moderateQna,
+    startQuestionTimer,
+    closeQuestion,
+    setLeaderboardVisibility,
   } = useLiveSessionSocket(socketAuth, Boolean(socketAuth));
 
   // Refresh participant list when live count changes
@@ -454,7 +460,46 @@ export function LiveSessionPanel({
                   </div>
 
                   {stateSync.totalQuestions > 0 && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {quizTimer && (quizTimer.timeLimitSeconds || quizTimer.isQuiz) && (
+                        <>
+                          {quizTimer.isClosed ? (
+                            <Badge variant="warning" className="text-[11px]">
+                              Question Closed
+                            </Badge>
+                          ) : quizTimer.remainingSeconds !== null ? (
+                            <Badge variant="info" className="text-[11px] font-mono">
+                              <Clock className="w-3 h-3" />
+                              {quizTimer.remainingSeconds}s
+                            </Badge>
+                          ) : null}
+
+                          {effectiveStatus === 'ACTIVE' && !quizTimer.isClosed && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={closeQuestion}
+                              disabled={connectionStatus !== 'connected'}
+                              className="text-xs"
+                            >
+                              Close Question
+                            </Button>
+                          )}
+
+                          {effectiveStatus === 'ACTIVE' && quizTimer.isClosed && quizTimer.timeLimitSeconds && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={startQuestionTimer}
+                              disabled={connectionStatus !== 'connected'}
+                              className="text-xs"
+                            >
+                              Restart Timer
+                            </Button>
+                          )}
+                        </>
+                      )}
+
                       <Button
                         size="sm"
                         variant="outline"
@@ -499,6 +544,24 @@ export function LiveSessionPanel({
                 revealAfterVote={stateSync.revealAfterVote ?? false}
                 onSetVisibility={setResultsVisibility}
                 onModerateQna={moderateQna}
+              />
+            )}
+
+            {/* Live Quiz Leaderboard (v0.8 Phase 2) */}
+            {(quizTimer?.isQuiz || (leaderboard && leaderboard.entries.some((e) => e.totalScore > 0 || e.totalAnswered > 0))) && (
+              <LeaderboardPanel
+                leaderboard={
+                  leaderboard ?? {
+                    sessionId: session.id,
+                    entries: [],
+                    totalParticipants: liveConnectedCount,
+                    leaderboardVisible: stateSync?.leaderboardVisible ?? true,
+                    isFinal: effectiveStatus === 'ENDED',
+                    timestamp: new Date().toISOString(),
+                  }
+                }
+                isPresenter={true}
+                onToggleVisibility={setLeaderboardVisibility}
               />
             )}
 

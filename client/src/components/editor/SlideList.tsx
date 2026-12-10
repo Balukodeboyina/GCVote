@@ -15,6 +15,10 @@ import {
   MessageSquare,
   Cloud,
   HelpCircle,
+  FileText,
+  ArrowUpDown,
+  LayoutGrid,
+  Sliders,
 } from 'lucide-react';
 import { QuestionType } from '@pulsevote/shared';
 
@@ -46,6 +50,14 @@ export function getQuestionTypeIcon(type: QuestionType, className = 'w-4 h-4') {
       return <Cloud className={className} />;
     case 'Q_AND_A':
       return <HelpCircle className={className} />;
+    case 'CONTENT_SLIDE':
+      return <FileText className={className} />;
+    case 'RANKING':
+      return <ArrowUpDown className={className} />;
+    case 'GRID_2X2':
+      return <LayoutGrid className={className} />;
+    case 'POINTS_100':
+      return <Sliders className={className} />;
     default:
       return <ListOrdered className={className} />;
   }
@@ -67,6 +79,14 @@ export function formatQuestionTypeLabel(type: QuestionType): string {
       return 'Word Cloud';
     case 'Q_AND_A':
       return 'Audience Q&A';
+    case 'CONTENT_SLIDE':
+      return 'Content Slide';
+    case 'RANKING':
+      return 'Ranking';
+    case 'GRID_2X2':
+      return '2×2 Grid';
+    case 'POINTS_100':
+      return '100-Point';
     default:
       return type;
   }

@@ -35,6 +35,16 @@ export function createRateLimiter(options: RateLimitOptions) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const key = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
+
+    // Prevent unbounded memory growth from expired IP buckets
+    if (store.size > 1000) {
+      for (const [k, v] of store.entries()) {
+        if (now > v.resetAt) {
+          store.delete(k);
+        }
+      }
+    }
+
     const entry = store.get(key);
 
     if (!entry || now > entry.resetAt) {

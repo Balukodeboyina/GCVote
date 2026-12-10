@@ -19,6 +19,13 @@ import {
   QnaUpvoteUpdatedPayload,
   QnaStatusUpdatedPayload,
   ResultsVisibilityUpdatedPayload,
+  QuizTimerState,
+  ParticipantQuizFeedback,
+  QuestionTimerStartedPayload,
+  QuestionClosedPayload,
+  QuizAnswerResultPayload,
+  LeaderboardPayload,
+  LeaderboardVisibilityUpdatedPayload,
 } from '@pulsevote/shared';
 
 export type LiveConnectionStatus =
@@ -59,6 +66,10 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     useState<ParticipantQuestionStatus | null>(null);
   const [responseAck, setResponseAck] = useState<ResponseAckPayload | null>(null);
   const [responseError, setResponseError] = useState<string | null>(null);
+  const [quizTimer, setQuizTimer] = useState<QuizTimerState | null>(null);
+  const [quizFeedback, setQuizFeedback] = useState<ParticipantQuizFeedback | null>(null);
+  const [closedCorrectOptionIds, setClosedCorrectOptionIds] = useState<string[] | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
   const pingSentRef = useRef<number | null>(null);
@@ -159,6 +170,8 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
 
     socket.on(WS_EVENTS.PRESENTATION_STATE_SYNC, (payload: PresentationStateSyncPayload) => {
       setStateSync(payload);
+      setQuizTimer(payload.timer ?? null);
+      setClosedCorrectOptionIds(payload.correctOptionIds ?? null);
     });
 
     socket.on(WS_EVENTS.QUESTION_CHANGED, (payload: QuestionChangedPayload) => {
@@ -166,6 +179,9 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
       setParticipantQuestionStatus(null);
       setResponseAck(null);
       setResponseError(null);
+      setQuizFeedback(null);
+      setClosedCorrectOptionIds(null);
+      setQuizTimer(payload.timer ?? null);
       setStateSync((prev) =>
         prev
           ? {
@@ -245,6 +261,9 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
 
     socket.on(WS_EVENTS.QUESTION_RESPONSE_STATUS, (payload: ParticipantQuestionStatus) => {
       setParticipantQuestionStatus(payload);
+      if (payload.quizFeedback) {
+        setQuizFeedback(payload.quizFeedback);
+      }
     });
 
     socket.on(WS_EVENTS.RESPONSE_ACK, (payload: ResponseAckPayload) => {
@@ -253,7 +272,50 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
       if (payload.participantStatus) {
         setParticipantQuestionStatus(payload.participantStatus);
       }
+      if (payload.quizFeedback) {
+        setQuizFeedback(payload.quizFeedback);
+      }
     });
+
+    socket.on(WS_EVENTS.QUESTION_TIMER_STARTED, (payload: QuestionTimerStartedPayload) => {
+      setQuizTimer(payload.timer);
+      setClosedCorrectOptionIds(null);
+    });
+
+    socket.on(WS_EVENTS.QUESTION_CLOSED, (payload: QuestionClosedPayload) => {
+      setQuizTimer((prev) =>
+        prev && prev.questionId === payload.questionId
+          ? { ...prev, isClosed: true, remainingSeconds: 0 }
+          : prev
+      );
+      if (payload.correctOptionIds) {
+        setClosedCorrectOptionIds(payload.correctOptionIds);
+      }
+      addNotification(
+        payload.reason === 'TIMER_EXPIRED' ? 'Question timer expired' : 'Question closed by presenter',
+        'info'
+      );
+    });
+
+    socket.on(WS_EVENTS.QUIZ_ANSWER_RESULT, (payload: QuizAnswerResultPayload) => {
+      setQuizFeedback(payload);
+    });
+
+    socket.on(WS_EVENTS.LEADERBOARD_UPDATED, (payload: LeaderboardPayload) => {
+      setLeaderboard(payload);
+    });
+
+    socket.on(
+      WS_EVENTS.LEADERBOARD_VISIBILITY_UPDATED,
+      (payload: LeaderboardVisibilityUpdatedPayload) => {
+        setStateSync((prev) =>
+          prev ? { ...prev, leaderboardVisible: payload.leaderboardVisible } : prev
+        );
+        setLeaderboard((prev) =>
+          prev ? { ...prev, leaderboardVisible: payload.leaderboardVisible } : prev
+        );
+      }
+    );
 
     socket.on(WS_EVENTS.RESPONSE_ERROR, (payload: { error?: string }) => {
       if (payload?.error) {
@@ -342,6 +404,19 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authKey, enabled, addNotification]);
 
+  // Client-side 1s countdown tick synchronized to authoritative closesAt
+  useEffect(() => {
+    if (!quizTimer || quizTimer.isClosed || !quizTimer.closesAt) return;
+    const closesAtMs = new Date(quizTimer.closesAt).getTime();
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((closesAtMs - Date.now()) / 1000));
+      setQuizTimer((prev) => (prev ? { ...prev, remainingSeconds: rem } : prev));
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [quizTimer?.questionId, quizTimer?.closesAt, quizTimer?.isClosed]);
+
   const emitPresenterEvent = useCallback((event: string, payload?: Record<string, unknown>) => {
     if (socketRef.current?.connected) {
       socketRef.current.emit(event, payload || {});
@@ -415,6 +490,22 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     [emitPresenterEvent]
   );
 
+  const startQuestionTimer = useCallback(
+    () => emitPresenterEvent(WS_EVENTS.START_QUESTION_TIMER),
+    [emitPresenterEvent]
+  );
+
+  const closeQuestion = useCallback(
+    () => emitPresenterEvent(WS_EVENTS.CLOSE_QUESTION),
+    [emitPresenterEvent]
+  );
+
+  const setLeaderboardVisibility = useCallback(
+    (leaderboardVisible: boolean) =>
+      emitPresenterEvent(WS_EVENTS.SET_LEADERBOARD_VISIBILITY, { leaderboardVisible }),
+    [emitPresenterEvent]
+  );
+
   return {
     connectionStatus,
     connectionError,
@@ -425,6 +516,10 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     participantQuestionStatus,
     responseAck,
     responseError,
+    quizTimer,
+    quizFeedback,
+    closedCorrectOptionIds,
+    leaderboard,
     startPresentation,
     pauseSession,
     resumeSession,
@@ -437,5 +532,8 @@ export function useLiveSessionSocket(auth: LiveSocketAuth | null, enabled = true
     setResultsVisibility,
     upvoteQna,
     moderateQna,
+    startQuestionTimer,
+    closeQuestion,
+    setLeaderboardVisibility,
   };
 }

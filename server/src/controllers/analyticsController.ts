@@ -13,7 +13,9 @@ import {
   buildSessionJsonExport,
   getHistoricalSessionDetail,
   getPresenterSessionHistory,
+  getSessionLeaderboard,
   moderateQnaQuestion,
+  updateLeaderboardVisibility,
   updateSessionVisibility,
   upvoteQnaQuestion,
 } from '../services/analyticsService.js';
@@ -359,5 +361,112 @@ export async function exportSessionHttp(
     }
     console.error('[Analytics Error - Export]:', err);
     res.status(500).json({ error: 'Failed to export session results.' });
+  }
+}
+
+const leaderboardVisibilitySchema = z.object({
+  leaderboardVisible: z.boolean(),
+});
+
+export async function getPresenterLeaderboardHttp(
+  req: Request<{ sessionId: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const userId = req.user!.id;
+    const { sessionId } = req.params;
+
+    const session = await prisma.liveSession.findUnique({
+      where: { id: sessionId },
+      include: { presentation: { select: { ownerId: true } } },
+    });
+    if (!session) {
+      res.status(404).json({ error: 'Live session not found.' });
+      return;
+    }
+    if (session.presenterId !== userId || session.presentation.ownerId !== userId) {
+      res.status(403).json({ error: 'Forbidden: You do not own this live session.' });
+      return;
+    }
+
+    const leaderboard = await getSessionLeaderboard(sessionId);
+    res.status(200).json({ visible: true, leaderboard });
+  } catch (err) {
+    console.error('[Analytics Error - Presenter Leaderboard]:', err);
+    res.status(500).json({ error: 'Failed to fetch leaderboard.' });
+  }
+}
+
+export async function getPublicLeaderboardHttp(
+  req: Request<{ sessionId: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const { sessionId } = req.params;
+    const participantToken = extractParticipantToken(req);
+    if (!participantToken) {
+      res.status(401).json({ error: 'Unauthorized: Participant token is required.' });
+      return;
+    }
+
+    const tokenHash = hashParticipantToken(participantToken);
+    const participant = await prisma.sessionParticipant.findFirst({
+      where: { sessionId, participantTokenHash: tokenHash },
+      select: { id: true },
+    });
+    if (!participant) {
+      res.status(403).json({ error: 'Unauthorized: Invalid participant for this session.' });
+      return;
+    }
+
+    const leaderboard = await getSessionLeaderboard(sessionId);
+    if (!leaderboard.leaderboardVisible && !leaderboard.isFinal) {
+      res.status(200).json({ visible: false, leaderboard: null });
+      return;
+    }
+
+    res.status(200).json({ visible: true, leaderboard });
+  } catch (err) {
+    if (err instanceof ResponseValidationError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    console.error('[Analytics Error - Public Leaderboard]:', err);
+    res.status(500).json({ error: 'Failed to fetch public leaderboard.' });
+  }
+}
+
+export async function updateLeaderboardVisibilityHttp(
+  req: Request<{ sessionId: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const userId = req.user!.id;
+    const { sessionId } = req.params;
+    const parsed = leaderboardVisibilitySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid leaderboard visibility payload.' });
+      return;
+    }
+
+    const updated = await updateLeaderboardVisibility({
+      sessionId,
+      presenterId: userId,
+      leaderboardVisible: parsed.data.leaderboardVisible,
+    });
+
+    await SocketManager.getInstance().broadcastLeaderboardVisibility(
+      sessionId,
+      updated.leaderboardVisible
+    );
+
+    res.status(200).json({ success: true, ...updated });
+  } catch (err) {
+    if (err instanceof ResponseValidationError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    console.error('[Analytics Error - Leaderboard Visibility]:', err);
+    res.status(500).json({ error: 'Failed to update leaderboard visibility.' });
   }
 }

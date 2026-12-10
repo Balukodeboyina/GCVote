@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
 import {
   ChartType,
+  Grid2x2Summary,
   OptionVoteSummary,
+  Points100ResultItem,
   QnAItemSummary,
   QuestionResponseSummary,
+  RankingResultItem,
   TextResponseItem,
   WordCloudTermSummary,
 } from '@pulsevote/shared';
@@ -548,6 +551,134 @@ export function QnaManagementPanel({
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+export function RankingChart({ items }: { items: RankingResultItem[] }) {
+  const maxScore = Math.max(1, ...items.map((i) => i.score));
+  return (
+    <div className="space-y-2.5" data-testid="chart-ranking">
+      {items.map((item, idx) => {
+        const widthPct = item.score > 0 ? Math.max(6, Math.round((item.score / maxScore) * 100)) : 0;
+        return (
+          <div key={item.optionId} className="space-y-1">
+            <div className="flex items-center justify-between text-xs gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-5 h-5 rounded-md bg-[#F1EDFF] text-[#5746F5] font-mono font-bold text-[11px] flex items-center justify-center shrink-0">
+                  #{idx + 1}
+                </span>
+                <span className="text-[#34334B] font-semibold truncate">{item.text}</span>
+              </div>
+              <span className="text-[#6E6D85] font-mono text-[11px] shrink-0">
+                Avg #{item.averageRank || '—'} • {item.score} pts ({item.firstPlaceCount} 1st)
+              </span>
+            </div>
+            <div className="h-3 rounded-full bg-[#FAFAFD] overflow-hidden border border-[#E6E6F0]">
+              <div
+                className="h-full transition-all duration-300 rounded-full"
+                style={{
+                  width: `${widthPct}%`,
+                  backgroundColor: CHART_COLORS[idx % CHART_COLORS.length],
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Grid2x2Chart({ grid }: { grid: Grid2x2Summary }) {
+  const total = grid.points.length;
+  return (
+    <div className="space-y-3" data-testid="chart-grid-2x2">
+      <div className="text-center text-[11px] font-semibold text-[#5746F5]">
+        {grid.yHighLabel} • {grid.yAxisLabel}
+      </div>
+
+      <div className="relative w-full max-w-xs mx-auto aspect-square rounded-xl border border-[#E6E6F0] bg-[#FAFAFD] overflow-hidden">
+        {/* Quadrant backgrounds & crosshairs */}
+        <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
+          <div className="border-r border-b border-[#E6E6F0] bg-[#EAF3FF]/35" />
+          <div className="border-b border-[#E6E6F0] bg-[#E8F6F0]/35" />
+          <div className="border-r border-[#E6E6F0] bg-[#FFF1E5]/35" />
+          <div className="bg-[#FFF7DC]/35" />
+        </div>
+
+        {/* Individual participant points */}
+        {grid.points.map((pt, idx) => (
+          <div
+            key={idx}
+            title={`(${pt.x}, ${pt.y})`}
+            className="absolute w-3 h-3 -ml-1.5 -mb-1.5 rounded-full bg-[#5746F5]/80 border border-white shadow-xs"
+            style={{ left: `${pt.x}%`, bottom: `${pt.y}%` }}
+          />
+        ))}
+
+        {/* Average centroid */}
+        {total > 0 && (
+          <div
+            title={`Average (${grid.avgX}, ${grid.avgY})`}
+            className="absolute w-5 h-5 -ml-2.5 -mb-2.5 rounded-full bg-[#C98A1C] border-2 border-white shadow-md flex items-center justify-center text-[9px] font-bold text-white"
+            style={{ left: `${grid.avgX}%`, bottom: `${grid.avgY}%` }}
+          >
+            ★
+          </div>
+        )}
+      </div>
+
+      <div className="flex justify-between text-[11px] text-[#6E6D85] max-w-xs mx-auto">
+        <span>{grid.xLowLabel}</span>
+        <span className="font-semibold text-[#34334B]">{grid.xAxisLabel}</span>
+        <span>{grid.xHighLabel}</span>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <div className="p-2 rounded-lg bg-[#EAF3FF]/60 border border-[#CFE1FA] text-center">
+          <div className="text-[10px] text-[#28568C]">Top-Left</div>
+          <div className="font-bold text-[#34334B]">{grid.quadrants.topLeft}</div>
+        </div>
+        <div className="p-2 rounded-lg bg-[#E8F6F0]/60 border border-[#CBEAD9] text-center">
+          <div className="text-[10px] text-[#1D6B4F]">Top-Right</div>
+          <div className="font-bold text-[#34334B]">{grid.quadrants.topRight}</div>
+        </div>
+        <div className="p-2 rounded-lg bg-[#FFF1E5]/60 border border-[#F7D7BE] text-center">
+          <div className="text-[10px] text-[#9A4B16]">Bottom-Left</div>
+          <div className="font-bold text-[#34334B]">{grid.quadrants.bottomLeft}</div>
+        </div>
+        <div className="p-2 rounded-lg bg-[#FFF7DC]/60 border border-[#F2E2A9] text-center">
+          <div className="text-[10px] text-[#7F5A12]">Bottom-Right</div>
+          <div className="font-bold text-[#34334B]">{grid.quadrants.bottomRight}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Points100Chart({ items }: { items: Points100ResultItem[] }) {
+  return (
+    <div className="space-y-2.5" data-testid="chart-points-100">
+      {items.map((item, idx) => (
+        <div key={item.optionId} className="space-y-1">
+          <div className="flex items-center justify-between text-xs gap-2">
+            <span className="text-[#34334B] font-semibold truncate">{item.text}</span>
+            <span className="text-[#6E6D85] font-mono text-[11px] shrink-0">
+              {item.averagePoints} avg pts ({item.percentage}%)
+            </span>
+          </div>
+          <div className="h-3 rounded-full bg-[#FAFAFD] overflow-hidden border border-[#E6E6F0]">
+            <div
+              className="h-full transition-all duration-300 rounded-full"
+              style={{
+                width: `${item.percentage}%`,
+                backgroundColor: CHART_COLORS[idx % CHART_COLORS.length],
+              }}
+            />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

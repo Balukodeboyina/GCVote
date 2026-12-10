@@ -11,6 +11,8 @@ import {
   Send,
   ThumbsUp,
   Cloud,
+  FileText,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { formatQuestionTypeLabel, getQuestionTypeIcon } from './SlideList.js';
 
@@ -46,7 +48,9 @@ export function SlideCanvas({
   const isSelectableType =
     question.type === 'MULTIPLE_CHOICE' ||
     question.type === 'POLL' ||
-    question.type === 'TRUE_FALSE';
+    question.type === 'TRUE_FALSE' ||
+    question.type === 'RANKING' ||
+    question.type === 'POINTS_100';
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#FAFAFD] overflow-y-auto">
@@ -152,26 +156,28 @@ export function SlideCanvas({
                           className="flex-1 bg-transparent text-sm text-[#34334B] placeholder-[#9B9AB0] focus:outline-none"
                         />
 
-                        {/* Correct Answer Toggle */}
-                        <button
-                          type="button"
-                          onClick={() => onToggleCorrect(index)}
-                          className={`p-1.5 rounded-lg transition-colors flex items-center gap-1 text-xs ${
-                            option.isCorrect
-                              ? 'text-[#1D6B4F] bg-[#E8F6F0] font-semibold'
-                              : 'text-[#6E6D85] hover:text-[#34334B]'
-                          }`}
-                          title="Mark as correct answer"
-                        >
-                          {option.isCorrect ? (
-                            <>
-                              <CheckCircle className="w-4 h-4 text-[#1F9D76]" />
-                              <span className="hidden sm:inline">Correct</span>
-                            </>
-                          ) : (
-                            <Circle className="w-4 h-4" />
-                          )}
-                        </button>
+                        {/* Correct Answer Toggle (Quiz-capable types only) */}
+                        {(question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE') && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleCorrect(index)}
+                            className={`p-1.5 rounded-lg transition-colors flex items-center gap-1 text-xs ${
+                              option.isCorrect
+                                ? 'text-[#1D6B4F] bg-[#E8F6F0] font-semibold'
+                                : 'text-[#6E6D85] hover:text-[#34334B]'
+                            }`}
+                            title="Mark as correct answer"
+                          >
+                            {option.isCorrect ? (
+                              <>
+                                <CheckCircle className="w-4 h-4 text-[#1F9D76]" />
+                                <span className="hidden sm:inline">Correct</span>
+                              </>
+                            ) : (
+                              <Circle className="w-4 h-4" />
+                            )}
+                          </button>
+                        )}
 
                         {/* Delete option (not allowed for True/False) */}
                         {question.type !== 'TRUE_FALSE' && question.options.length > 2 && (
@@ -262,6 +268,63 @@ export function SlideCanvas({
                 <p className="text-xs text-[#6E6D85] text-center">
                   Audience members can post questions and vote for the most relevant ones.
                 </p>
+              </div>
+            )}
+
+            {question.type === 'CONTENT_SLIDE' && (
+              <div className="p-6 rounded-2xl border border-[#E6E6F0] bg-white shadow-soft space-y-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#5746F5]">
+                  <FileText className="w-4 h-4" />
+                  <span>Information Slide (Presentation Only)</span>
+                </div>
+                {question.settings.imageUrl &&
+                /^(https?:\/\/|data:image\/)/i.test(question.settings.imageUrl.trim()) ? (
+                  <div className="rounded-xl overflow-hidden border border-[#E6E6F0] bg-[#FAFAFD]">
+                    <img
+                      src={question.settings.imageUrl.trim()}
+                      alt={question.questionText || 'Slide visual'}
+                      className="w-full max-h-64 object-contain mx-auto"
+                    />
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-[#FAFAFD] border border-dashed border-[#E6E6F0] text-xs text-[#6E6D85] flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4 text-[#9B9AB0]" />
+                    <span>Optional image URL can be added in Slide Settings.</span>
+                  </div>
+                )}
+                <div className="p-4 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0] text-sm text-[#34334B] whitespace-pre-line">
+                  {question.settings.bodyText ||
+                    'Add slide description or bullet points in Slide Settings.'}
+                </div>
+              </div>
+            )}
+
+            {question.type === 'GRID_2X2' && (
+              <div className="p-6 rounded-2xl border border-[#E6E6F0] bg-white shadow-soft space-y-3">
+                <div className="text-center text-xs font-semibold text-[#5746F5]">
+                  {question.settings.yHighLabel || 'High'} ({question.settings.yAxisLabel || 'Vertical Axis'})
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 max-w-sm mx-auto aspect-square p-2 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0]">
+                  <div className="rounded-lg bg-[#EAF3FF]/60 border border-[#CFE1FA] flex items-center justify-center text-[11px] font-semibold text-[#28568C]">
+                    Top-Left
+                  </div>
+                  <div className="rounded-lg bg-[#E8F6F0]/60 border border-[#CBEAD9] flex items-center justify-center text-[11px] font-semibold text-[#1D6B4F]">
+                    Top-Right
+                  </div>
+                  <div className="rounded-lg bg-[#FFF1E5]/60 border border-[#F7D7BE] flex items-center justify-center text-[11px] font-semibold text-[#9A4B16]">
+                    Bottom-Left
+                  </div>
+                  <div className="rounded-lg bg-[#FFF7DC]/60 border border-[#F2E2A9] flex items-center justify-center text-[11px] font-semibold text-[#7F5A12]">
+                    Bottom-Right
+                  </div>
+                </div>
+                <div className="flex justify-between text-xs text-[#6E6D85] max-w-sm mx-auto">
+                  <span>{question.settings.xLowLabel || 'Low'}</span>
+                  <span className="font-semibold text-[#34334B]">
+                    {question.settings.xAxisLabel || 'Horizontal Axis'}
+                  </span>
+                  <span>{question.settings.xHighLabel || 'High'}</span>
+                </div>
               </div>
             )}
           </div>
@@ -360,6 +423,36 @@ export function SlideCanvas({
                     />
                     <Button variant="primary" size="sm" className="w-full text-xs">
                       Post Question
+                    </Button>
+                  </div>
+                )}
+
+                {question.type === 'CONTENT_SLIDE' && (
+                  <div className="space-y-3 text-left">
+                    {question.settings.imageUrl &&
+                      /^(https?:\/\/|data:image\/)/i.test(question.settings.imageUrl.trim()) && (
+                        <img
+                          src={question.settings.imageUrl.trim()}
+                          alt={question.questionText || 'Slide visual'}
+                          className="w-full max-h-40 object-contain rounded-xl border border-[#E6E6F0]"
+                        />
+                      )}
+                    <div className="p-3 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0] text-xs text-[#34334B] whitespace-pre-line leading-relaxed">
+                      {question.settings.bodyText || 'Informational slide content.'}
+                    </div>
+                  </div>
+                )}
+
+                {question.type === 'GRID_2X2' && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-1 aspect-square max-w-[200px] mx-auto p-1.5 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0]">
+                      <div className="rounded bg-[#EAF3FF]/60 border border-[#CFE1FA] flex items-center justify-center text-[10px] text-[#28568C]">TL</div>
+                      <div className="rounded bg-[#E8F6F0]/60 border border-[#CBEAD9] flex items-center justify-center text-[10px] text-[#1D6B4F]">TR</div>
+                      <div className="rounded bg-[#FFF1E5]/60 border border-[#F7D7BE] flex items-center justify-center text-[10px] text-[#9A4B16]">BL</div>
+                      <div className="rounded bg-[#FFF7DC]/60 border border-[#F2E2A9] flex items-center justify-center text-[10px] text-[#7F5A12]">BR</div>
+                    </div>
+                    <Button variant="primary" size="sm" className="w-full text-xs">
+                      Submit Position
                     </Button>
                   </div>
                 )}

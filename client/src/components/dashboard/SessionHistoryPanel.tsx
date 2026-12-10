@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { HistoricalSessionDetail } from '@pulsevote/shared';
+import { HistoricalSessionDetail, LeaderboardPayload } from '@pulsevote/shared';
+import { LeaderboardPanel } from './LeaderboardPanel.js';
 import { Card } from '../ui/Card.js';
 import { Button } from '../ui/Button.js';
 import { Badge } from '../ui/Badge.js';
@@ -15,8 +16,11 @@ import {
 } from 'lucide-react';
 import {
   ChoiceChart,
+  Grid2x2Chart,
   OpenTextViewer,
+  Points100Chart,
   QnaManagementPanel,
+  RankingChart,
   RatingAnalyticsChart,
   TrueFalseChart,
   WordCloudChart,
@@ -42,6 +46,7 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
   const [sessions, setSessions] = useState<HistorySessionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDetail, setSelectedDetail] = useState<HistoricalSessionDetail | null>(null);
+  const [selectedLeaderboard, setSelectedLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,14 +79,27 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
   const handleOpenSession = async (sessionId: string) => {
     setDetailLoading(true);
     setError(null);
+    setSelectedLeaderboard(null);
     try {
-      const res = await fetch(`/api/sessions/${sessionId}/results`, {
-        headers: authHeaders(),
-        credentials: 'include',
-      });
+      const [res, lbRes] = await Promise.all([
+        fetch(`/api/sessions/${sessionId}/results`, {
+          headers: authHeaders(),
+          credentials: 'include',
+        }),
+        fetch(`/api/sessions/${sessionId}/leaderboard`, {
+          headers: authHeaders(),
+          credentials: 'include',
+        }),
+      ]);
       if (!res.ok) throw new Error('Failed to load session results.');
       const data = (await res.json()) as HistoricalSessionDetail;
       setSelectedDetail(data);
+      if (lbRes.ok) {
+        const lbData = await lbRes.json();
+        if (lbData?.leaderboard) {
+          setSelectedLeaderboard(lbData.leaderboard);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load session results.');
     } finally {
@@ -157,6 +175,10 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
         </div>
 
         <div className="space-y-4">
+          {selectedLeaderboard &&
+            selectedLeaderboard.entries.some((e) => e.totalScore > 0 || e.totalAnswered > 0) && (
+              <LeaderboardPanel leaderboard={selectedLeaderboard} />
+            )}
           {questions.map((q, idx) => (
             <div
               key={q.id}
@@ -203,6 +225,15 @@ export function SessionHistoryPanel({ token }: SessionHistoryPanelProps) {
                   )}
                   {q.type === 'Q_AND_A' && q.summary.qnaQuestions && (
                     <QnaManagementPanel questions={q.summary.qnaQuestions} />
+                  )}
+                  {q.type === 'RANKING' && q.summary.ranking && (
+                    <RankingChart items={q.summary.ranking} />
+                  )}
+                  {q.type === 'GRID_2X2' && q.summary.grid2x2 && (
+                    <Grid2x2Chart grid={q.summary.grid2x2} />
+                  )}
+                  {q.type === 'POINTS_100' && q.summary.points100 && (
+                    <Points100Chart items={q.summary.points100} />
                   )}
                 </>
               )}

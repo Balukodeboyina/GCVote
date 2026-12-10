@@ -75,12 +75,13 @@ export async function submitResponseHttp(
       connectedParticipants,
     });
 
-    socketManager.broadcastResponseResult(result, participant.id);
+    await socketManager.broadcastResponseResult(result, participant.id);
 
     res.status(201).json({
       success: true,
       responseId: result.responseId,
       participantStatus: result.participantStatus,
+      quizFeedback: result.quizFeedback ?? null,
       summary: result.summary,
       message: 'Response submitted successfully.',
     });

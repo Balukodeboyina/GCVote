@@ -8,6 +8,10 @@ export const QUESTION_TYPES = [
   'OPEN_TEXT',
   'WORD_CLOUD',
   'Q_AND_A',
+  'CONTENT_SLIDE',
+  'RANKING',
+  'GRID_2X2',
+  'POINTS_100',
 ] as const;
 
 export const createQuestionSchema = z.object({

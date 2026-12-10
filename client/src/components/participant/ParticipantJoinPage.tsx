@@ -5,7 +5,8 @@ import { Badge } from '../ui/Badge.js';
 import { SessionStatus } from '@pulsevote/shared';
 import { useLiveSessionSocket } from '../../hooks/useLiveSessionSocket.js';
 import { ParticipantQuestionForm } from './ParticipantQuestionForm.js';
-import { ChoiceChart, TrueFalseChart, WordCloudChart } from '../dashboard/ResultCharts.js';
+import { ChoiceChart, Grid2x2Chart, Points100Chart, RankingChart, TrueFalseChart, WordCloudChart } from '../dashboard/ResultCharts.js';
+import { LeaderboardPanel } from '../dashboard/LeaderboardPanel.js';
 import { ThumbsUp } from 'lucide-react';
 import {
   Users,
@@ -123,6 +124,10 @@ export function ParticipantJoinPage({
     participantQuestionStatus,
     responseAck,
     responseError,
+    quizTimer,
+    quizFeedback,
+    closedCorrectOptionIds,
+    leaderboard,
     submitResponse,
     clearResponseFeedback,
     upvoteQna,
@@ -320,17 +325,49 @@ export function ParticipantJoinPage({
                     {currentQuestion.questionText}
                   </h3>
 
-                  <ParticipantQuestionForm
-                    sessionId={joined.sessionId}
-                    participantToken={joined.participantToken}
-                    question={currentQuestion}
-                    connectionStatus={connectionStatus}
-                    participantStatus={participantQuestionStatus}
-                    responseAck={responseAck}
-                    responseError={responseError}
-                    onSubmitSocket={submitResponse}
-                    onClearFeedback={clearResponseFeedback}
-                  />
+                  {currentQuestion.type === 'CONTENT_SLIDE' ? (
+                    <div
+                      data-testid="participant-content-slide"
+                      className="space-y-3 pt-1"
+                    >
+                      {typeof currentQuestion.settings?.imageUrl === 'string' &&
+                        /^(https?:\/\/|data:image\/)/i.test(
+                          currentQuestion.settings.imageUrl.trim()
+                        ) && (
+                          <div className="rounded-xl overflow-hidden border border-[#E6E6F0] bg-[#FAFAFD]">
+                            <img
+                              src={currentQuestion.settings.imageUrl.trim()}
+                              alt={currentQuestion.questionText}
+                              className="w-full max-h-60 object-contain mx-auto"
+                            />
+                          </div>
+                        )}
+                      {typeof currentQuestion.settings?.bodyText === 'string' &&
+                        currentQuestion.settings.bodyText.trim().length > 0 && (
+                          <div className="p-4 rounded-xl bg-[#FAFAFD] border border-[#E6E6F0] text-sm text-[#34334B] whitespace-pre-line leading-relaxed">
+                            {currentQuestion.settings.bodyText}
+                          </div>
+                        )}
+                      <p className="text-[11px] text-[#6E6D85] text-center pt-1">
+                        Presentation slide — follow along with the presenter.
+                      </p>
+                    </div>
+                  ) : (
+                    <ParticipantQuestionForm
+                      sessionId={joined.sessionId}
+                      participantToken={joined.participantToken}
+                      question={currentQuestion}
+                      connectionStatus={connectionStatus}
+                      participantStatus={participantQuestionStatus}
+                      responseAck={responseAck}
+                      responseError={responseError}
+                      quizTimer={quizTimer}
+                      quizFeedback={quizFeedback}
+                      closedCorrectOptionIds={closedCorrectOptionIds}
+                      onSubmitSocket={submitResponse}
+                      onClearFeedback={clearResponseFeedback}
+                    />
+                  )}
 
                   {/* Live Participant Q&A Upvoting & Visible Results (v0.6) */}
                   {responseSummary && responseSummary.questionId === currentQuestion.id && (
@@ -394,10 +431,31 @@ export function ParticipantJoinPage({
                             {currentQuestion.type === 'WORD_CLOUD' && responseSummary.wordCloud && (
                               <WordCloudChart terms={responseSummary.wordCloud} />
                             )}
+                            {currentQuestion.type === 'RANKING' && responseSummary.ranking && (
+                              <RankingChart items={responseSummary.ranking} />
+                            )}
+                            {currentQuestion.type === 'GRID_2X2' && responseSummary.grid2x2 && (
+                              <Grid2x2Chart grid={responseSummary.grid2x2} />
+                            )}
+                            {currentQuestion.type === 'POINTS_100' && responseSummary.points100 && (
+                              <Points100Chart items={responseSummary.points100} />
+                            )}
                           </div>
                         )}
                     </>
                   )}
+
+                  {/* Participant Live Leaderboard (v0.8 Phase 2) */}
+                  {leaderboard &&
+                    (stateSync?.leaderboardVisible ?? leaderboard.leaderboardVisible) &&
+                    leaderboard.entries.some((e) => e.totalScore > 0 || e.totalAnswered > 0) && (
+                      <div className="pt-3">
+                        <LeaderboardPanel
+                          leaderboard={leaderboard}
+                          highlightParticipantId={joined.participantId}
+                        />
+                      </div>
+                    )}
                 </div>
               ) : (
                 <div className="py-6 text-center space-y-4">
@@ -441,6 +499,15 @@ export function ParticipantJoinPage({
                   Thank you for participating, <span className="text-[#34334B] font-semibold">{joined.displayName}</span>! This session has concluded.
                 </p>
               </div>
+              {leaderboard &&
+                leaderboard.entries.some((e) => e.totalScore > 0 || e.totalAnswered > 0) && (
+                  <div className="text-left pt-2">
+                    <LeaderboardPanel
+                      leaderboard={{ ...leaderboard, isFinal: true }}
+                      highlightParticipantId={joined.participantId}
+                    />
+                  </div>
+                )}
             </div>
           )}
 

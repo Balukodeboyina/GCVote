@@ -178,6 +178,10 @@ export async function startSession(
       },
     });
 
+    if (startImmediately) {
+      await SocketManager.getInstance().startCurrentQuestionTimer(created.id);
+    }
+
     res.status(201).json({
       message: 'Live session created successfully.',
       session: await formatPresenterSessionResponse(created),
@@ -363,6 +367,12 @@ async function transitionSessionStatus(
   };
 
   const socketManager = SocketManager.getInstance();
+  if (targetStatus === 'PAUSED' || targetStatus === 'ENDED') {
+    socketManager.clearSessionTimer(updated.id);
+  } else if (targetStatus === 'ACTIVE' && currentStatus === 'WAITING') {
+    await socketManager.startCurrentQuestionTimer(updated.id);
+  }
+
   await socketManager.broadcastSessionLifecycle(
     updated.id,
     eventMap[targetStatus],

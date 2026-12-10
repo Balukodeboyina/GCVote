@@ -3,8 +3,11 @@ import { ChartType, LiveQuestionPayload, QuestionResponseSummary } from '@pulsev
 import { BarChart3, Users, Eye, EyeOff } from 'lucide-react';
 import {
   ChoiceChart,
+  Grid2x2Chart,
   OpenTextViewer,
+  Points100Chart,
   QnaManagementPanel,
+  RankingChart,
   RatingAnalyticsChart,
   TrueFalseChart,
   WordCloudChart,
@@ -79,6 +82,41 @@ export function ResponseMonitor({
 
   if (!currentQuestion) {
     return null;
+  }
+
+  if (currentQuestion.type === 'CONTENT_SLIDE') {
+    const bodyText =
+      typeof currentQuestion.settings?.bodyText === 'string'
+        ? currentQuestion.settings.bodyText
+        : '';
+    const imageUrl =
+      typeof currentQuestion.settings?.imageUrl === 'string'
+        ? currentQuestion.settings.imageUrl.trim()
+        : '';
+    return (
+      <div
+        data-testid="presenter-content-slide"
+        className="p-4 rounded-xl bg-white border border-[#E6E6F0] shadow-soft space-y-3"
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#5746F5]">
+            Content Slide • Presentation Only
+          </span>
+        </div>
+        {imageUrl && /^(https?:\/\/|data:image\/)/i.test(imageUrl) && (
+          <img
+            src={imageUrl}
+            alt={currentQuestion.questionText}
+            className="w-full max-h-48 object-contain rounded-lg border border-[#E6E6F0] bg-[#FAFAFD]"
+          />
+        )}
+        {bodyText && (
+          <p className="text-xs text-[#34334B] whitespace-pre-line leading-relaxed bg-[#FAFAFD] p-3 rounded-lg border border-[#E6E6F0]">
+            {bodyText}
+          </p>
+        )}
+      </div>
+    );
   }
 
   const activeSummary =
@@ -217,6 +255,18 @@ export function ResponseMonitor({
               questions={activeSummary.qnaQuestions}
               onModerate={onModerateQna}
             />
+          )}
+
+          {currentQuestion.type === 'RANKING' && activeSummary.ranking && (
+            <RankingChart items={activeSummary.ranking} />
+          )}
+
+          {currentQuestion.type === 'GRID_2X2' && activeSummary.grid2x2 && (
+            <Grid2x2Chart grid={activeSummary.grid2x2} />
+          )}
+
+          {currentQuestion.type === 'POINTS_100' && activeSummary.points100 && (
+            <Points100Chart items={activeSummary.points100} />
           )}
         </>
       )}

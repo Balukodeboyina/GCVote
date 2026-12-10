@@ -3,11 +3,14 @@
  */
 
 import {
+  LeaderboardEntry,
   ParticipantQuestionStatus,
+  ParticipantQuizFeedback,
   QnAItemSummary,
   QuestionDetail,
   QuestionResponseSummary,
   QuestionType,
+  QuizTimerState,
   SessionStatus,
 } from './types.js';
 
@@ -66,6 +69,18 @@ export const WS_EVENTS = {
   QNA_UPVOTE: 'qna:upvote',
   QNA_MODERATE: 'presenter:qna_moderate',
 
+  // v0.8 Quiz Engine & Timer Events
+  QUESTION_TIMER_STARTED: 'QUESTION_TIMER_STARTED',
+  QUESTION_CLOSED: 'QUESTION_CLOSED',
+  QUIZ_ANSWER_RESULT: 'QUIZ_ANSWER_RESULT',
+  START_QUESTION_TIMER: 'presenter:start_timer',
+  CLOSE_QUESTION: 'presenter:close_question',
+
+  // v0.8 Leaderboard Events
+  LEADERBOARD_UPDATED: 'LEADERBOARD_UPDATED',
+  LEADERBOARD_VISIBILITY_UPDATED: 'LEADERBOARD_VISIBILITY_UPDATED',
+  SET_LEADERBOARD_VISIBILITY: 'presenter:set_leaderboard_visibility',
+
   // Error Event
   EVENT_ERROR: 'pulse:error',
 } as const;
@@ -97,6 +112,10 @@ export interface PresentationStateSyncPayload {
   presenterConnected: boolean;
   resultsVisible?: boolean;
   revealAfterVote?: boolean;
+  leaderboardVisible?: boolean;
+  timer?: QuizTimerState | null;
+  correctOptionIds?: string[];
+  myScore?: number;
   timestamp: string;
 }
 
@@ -105,6 +124,41 @@ export interface QuestionChangedPayload {
   currentQuestionIndex: number;
   totalQuestions: number;
   currentQuestion: LiveQuestionPayload | null;
+  timer?: QuizTimerState | null;
+  timestamp: string;
+}
+
+export interface QuestionTimerStartedPayload {
+  sessionId: string;
+  timer: QuizTimerState;
+  timestamp: string;
+}
+
+export interface QuestionClosedPayload {
+  sessionId: string;
+  questionId: string;
+  reason: 'TIMER_EXPIRED' | 'PRESENTER_CLOSED';
+  correctOptionIds?: string[];
+  timestamp: string;
+}
+
+export interface QuizAnswerResultPayload extends ParticipantQuizFeedback {
+  sessionId: string;
+  timestamp: string;
+}
+
+export interface LeaderboardUpdatedPayload {
+  sessionId: string;
+  entries: LeaderboardEntry[];
+  totalParticipants: number;
+  leaderboardVisible: boolean;
+  isFinal: boolean;
+  timestamp: string;
+}
+
+export interface LeaderboardVisibilityUpdatedPayload {
+  sessionId: string;
+  leaderboardVisible: boolean;
   timestamp: string;
 }
 
@@ -140,6 +194,9 @@ export interface ResponseSubmitPayload {
   sessionId: string;
   questionId: string;
   optionIds?: string[];
+  rankedOptionIds?: string[];
+  gridPoint?: { x: number; y: number };
+  allocations?: Record<string, number>;
   booleanValue?: boolean;
   textResponse?: string;
   ratingValue?: number;
@@ -154,6 +211,7 @@ export interface ResponseAckPayload {
   timestamp: string;
   message: string;
   participantStatus?: ParticipantQuestionStatus;
+  quizFeedback?: ParticipantQuizFeedback | null;
 }
 
 export interface ResponseSubmittedEventPayload {

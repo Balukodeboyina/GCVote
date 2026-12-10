@@ -6,27 +6,37 @@ import {
   LiveQuestionPayload,
   PresentationStateSyncPayload,
   QuestionChangedPayload,
+  QuestionType,
+  QuizTimerState,
   SessionStatus,
 } from '@pulsevote/shared';
-import { ENV } from '../config/env.js';
+import { ENV, getAllowedOrigins } from '../config/env.js';
 import { prisma } from '../models/prisma.js';
 import { hashParticipantToken, isValidStatusTransition } from '../utils/sessionUtils.js';
 import {
   goToQuestionPayloadSchema,
   presenterControlPayloadSchema,
+  qnaModeratePayloadSchema,
+  qnaUpvotePayloadSchema,
   responseSubmitPayloadSchema,
+  setLeaderboardVisibilityPayloadSchema,
+  setResultsVisibilityPayloadSchema,
 } from '../validation/socketEvents.js';
 import {
   getParticipantQuestionStatus,
   getQuestionResponseSummary,
+  isQuizQuestion,
+  parseQuestionSettings,
   ResponseValidationError,
   submitQuestionResponse,
   SubmitResponseResult,
 } from '../services/responseService.js';
 import {
+  getSessionLeaderboard,
   moderateQnaQuestion,
   QnaModerationResult,
   QnaUpvoteResult,
+  updateLeaderboardVisibility,
   updateSessionVisibility,
   upvoteQnaQuestion,
 } from '../services/analyticsService.js';
@@ -57,6 +67,7 @@ export class SocketManager {
   private activeSocketsCount = 0;
   private sessionConnections = new Map<string, SessionConnectionState>();
   private socketRateLimits = new Map<string, SocketRateBucket>();
+  private sessionTimers = new Map<string, NodeJS.Timeout>();
 
   private constructor() {}
 
@@ -70,11 +81,15 @@ export class SocketManager {
   public init(httpServer: HttpServer, clientUrl: string): SocketIOServer {
     this.sessionConnections.clear();
     this.socketRateLimits.clear();
+    for (const timer of this.sessionTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.sessionTimers.clear();
     this.activeSocketsCount = 0;
 
     this.io = new SocketIOServer(httpServer, {
       cors: {
-        origin: [clientUrl, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+        origin: getAllowedOrigins(clientUrl),
         methods: ['GET', 'POST'],
         credentials: true,
       },
@@ -239,12 +254,13 @@ export class SocketManager {
       }
     });
 
-    this.liveNs.on('connection', async (socket: Socket) => {
+    this.liveNs.on('connection', (socket: Socket) => {
       this.activeSocketsCount++;
       const { sessionId, role } = socket.data;
       const roomName = getSessionRoom(sessionId);
 
-      await socket.join(roomName);
+      // Join room synchronously (default adapter) so room broadcasts and event listeners are ready immediately
+      void socket.join(roomName);
       const tracker = this.getOrCreateTracker(sessionId);
 
       if (role === 'PRESENTER') {
@@ -283,50 +299,6 @@ export class SocketManager {
             timestamp: new Date().toISOString(),
           });
         }
-      }
-
-      // Send authoritative initial state sync to the connecting/reconnecting client
-      try {
-        const syncPayload = await this.buildStateSyncPayload(sessionId);
-        if (syncPayload) {
-          socket.emit(WS_EVENTS.PRESENTATION_STATE_SYNC, syncPayload);
-          if (
-            role === 'PARTICIPANT' &&
-            socket.data.participantId &&
-            syncPayload.currentQuestion
-          ) {
-            const pStatus = await getParticipantQuestionStatus(
-              sessionId,
-              syncPayload.currentQuestion.id,
-              socket.data.participantId
-            );
-            socket.emit(WS_EVENTS.QUESTION_RESPONSE_STATUS, pStatus);
-          }
-          if (
-            syncPayload.currentQuestion &&
-            (role === 'PRESENTER' || syncPayload.resultsVisible)
-          ) {
-            const summary = await getQuestionResponseSummary(
-              sessionId,
-              syncPayload.currentQuestion.id,
-              syncPayload.connectedParticipants,
-              {
-                includeHidden: role === 'PRESENTER',
-                participantId: role === 'PARTICIPANT' ? socket.data.participantId : undefined,
-              }
-            );
-            socket.emit(WS_EVENTS.RESULTS_UPDATED, {
-              sessionId,
-              questionId: syncPayload.currentQuestion.id,
-              questionType: syncPayload.currentQuestion.type,
-              summary,
-              sequence: summary.sequence ?? 1,
-              timestamp: new Date().toISOString(),
-            });
-          }
-        }
-      } catch (err) {
-        console.error('[Socket Initial Sync Error]:', err instanceof Error ? err.message : 'Error');
       }
 
       // Heartbeat ping-pong
@@ -490,9 +462,26 @@ export class SocketManager {
             timestamp: new Date().toISOString(),
             message: 'Response submitted successfully.',
             participantStatus: result.participantStatus,
+            quizFeedback: result.quizFeedback ?? null,
           });
 
-          this.broadcastResponseResult(result, socket.data.participantId as string);
+          if (result.quizFeedback) {
+            const pSockets = this.sessionConnections
+              .get(sessionId)
+              ?.participantSockets.get(socket.data.participantId as string);
+            const feedbackPayload = {
+              sessionId,
+              ...result.quizFeedback,
+              timestamp: new Date().toISOString(),
+            };
+            if (pSockets) {
+              for (const sid of pSockets) {
+                this.liveNs?.to(sid).emit(WS_EVENTS.QUIZ_ANSWER_RESULT, feedbackPayload);
+              }
+            }
+          }
+
+          await this.broadcastResponseResult(result, socket.data.participantId as string);
         } catch (err) {
           if (err instanceof ResponseValidationError) {
             socket.emit(WS_EVENTS.RESPONSE_ERROR, {
@@ -516,18 +505,15 @@ export class SocketManager {
           this.emitSocketError(socket, 'Only participants can upvote Q&A questions.');
           return;
         }
-        const responseId =
-          typeof (rawPayload as { responseId?: unknown })?.responseId === 'string'
-            ? (rawPayload as { responseId: string }).responseId
-            : '';
-        if (!responseId) {
-          this.emitSocketError(socket, 'responseId is required.');
+        const parsed = qnaUpvotePayloadSchema.safeParse(rawPayload);
+        if (!parsed.success) {
+          this.emitSocketError(socket, parsed.error.errors[0]?.message || 'Invalid upvote payload.');
           return;
         }
         try {
           const result = await upvoteQnaQuestion({
             sessionId,
-            responseId,
+            responseId: parsed.data.responseId,
             participantId: socket.data.participantId as string,
           });
           this.broadcastQnaUpvote(result);
@@ -547,22 +533,18 @@ export class SocketManager {
           this.emitSocketError(socket, 'Forbidden: Only presenters can moderate Q&A.');
           return;
         }
-        const body = (rawPayload || {}) as {
-          responseId?: string;
-          isAnswered?: boolean;
-          isHidden?: boolean;
-        };
-        if (typeof body.responseId !== 'string') {
-          this.emitSocketError(socket, 'responseId is required.');
+        const parsed = qnaModeratePayloadSchema.safeParse(rawPayload);
+        if (!parsed.success) {
+          this.emitSocketError(socket, parsed.error.errors[0]?.message || 'Invalid moderation payload.');
           return;
         }
         try {
           const result = await moderateQnaQuestion({
             sessionId,
-            responseId: body.responseId,
+            responseId: parsed.data.responseId,
             presenterId: socket.data.userId as string,
-            isAnswered: body.isAnswered,
-            isHidden: body.isHidden,
+            isAnswered: parsed.data.isAnswered,
+            isHidden: parsed.data.isHidden,
           });
           this.broadcastQnaStatus(result);
         } catch (err) {
@@ -581,16 +563,17 @@ export class SocketManager {
           this.emitSocketError(socket, 'Forbidden: Only presenters can control result visibility.');
           return;
         }
-        const body = (rawPayload || {}) as {
-          resultsVisible?: boolean;
-          revealAfterVote?: boolean;
-        };
+        const parsed = setResultsVisibilityPayloadSchema.safeParse(rawPayload);
+        if (!parsed.success) {
+          this.emitSocketError(socket, parsed.error.errors[0]?.message || 'Invalid visibility payload.');
+          return;
+        }
         try {
           const updated = await updateSessionVisibility({
             sessionId,
             presenterId: socket.data.userId as string,
-            resultsVisible: body.resultsVisible,
-            revealAfterVote: body.revealAfterVote,
+            resultsVisible: parsed.data.resultsVisible,
+            revealAfterVote: parsed.data.revealAfterVote,
           });
           this.broadcastResultsVisibility(sessionId, updated);
         } catch (err) {
@@ -600,6 +583,50 @@ export class SocketManager {
           }
           this.emitSocketError(socket, 'Failed to update result visibility.');
         }
+      });
+
+      // v0.8 Presenter Leaderboard Visibility Control
+      socket.on(WS_EVENTS.SET_LEADERBOARD_VISIBILITY, async (rawPayload: unknown) => {
+        if (!this.checkSocketRateLimit(socket)) return;
+        if (socket.data.role !== 'PRESENTER' || !socket.data.userId) {
+          this.emitSocketError(socket, 'Forbidden: Only presenters can control leaderboard visibility.');
+          return;
+        }
+        const parsed = setLeaderboardVisibilityPayloadSchema.safeParse(rawPayload);
+        if (!parsed.success) {
+          this.emitSocketError(
+            socket,
+            parsed.error.errors[0]?.message || 'Invalid leaderboard visibility payload.'
+          );
+          return;
+        }
+        try {
+          const updated = await updateLeaderboardVisibility({
+            sessionId,
+            presenterId: socket.data.userId as string,
+            leaderboardVisible: parsed.data.leaderboardVisible,
+          });
+          await this.broadcastLeaderboardVisibility(sessionId, updated.leaderboardVisible);
+        } catch (err) {
+          if (err instanceof ResponseValidationError) {
+            this.emitSocketError(socket, err.message);
+            return;
+          }
+          this.emitSocketError(socket, 'Failed to update leaderboard visibility.');
+        }
+      });
+
+      // v0.8 Quiz Engine: Presenter Timer & Close Controls
+      socket.on(WS_EVENTS.START_QUESTION_TIMER, async (rawPayload: unknown) => {
+        if (!this.checkSocketRateLimit(socket)) return;
+        if (!this.ensurePresenterControl(socket, rawPayload)) return;
+        await this.startCurrentQuestionTimer(sessionId);
+      });
+
+      socket.on(WS_EVENTS.CLOSE_QUESTION, async (rawPayload: unknown) => {
+        if (!this.checkSocketRateLimit(socket)) return;
+        if (!this.ensurePresenterControl(socket, rawPayload)) return;
+        await this.closeCurrentQuestion(sessionId, 'PRESENTER_CLOSED');
       });
 
       // Disconnect cleanup
@@ -651,6 +678,58 @@ export class SocketManager {
           this.sessionConnections.delete(sessionId);
         }
       });
+
+      // Send authoritative initial state sync asynchronously after all listeners are bound
+      void (async () => {
+        try {
+          const syncPayload = await this.buildStateSyncPayload(sessionId);
+          if (syncPayload) {
+            socket.emit(WS_EVENTS.PRESENTATION_STATE_SYNC, syncPayload);
+            if (
+              role === 'PARTICIPANT' &&
+              socket.data.participantId &&
+              syncPayload.currentQuestion
+            ) {
+              const pStatus = await getParticipantQuestionStatus(
+                sessionId,
+                syncPayload.currentQuestion.id,
+                socket.data.participantId
+              );
+              socket.emit(WS_EVENTS.QUESTION_RESPONSE_STATUS, pStatus);
+            }
+            if (
+              syncPayload.currentQuestion &&
+              (role === 'PRESENTER' || syncPayload.resultsVisible)
+            ) {
+              const summary = await getQuestionResponseSummary(
+                sessionId,
+                syncPayload.currentQuestion.id,
+                syncPayload.connectedParticipants,
+                {
+                  includeHidden: role === 'PRESENTER',
+                  participantId: role === 'PARTICIPANT' ? socket.data.participantId : undefined,
+                }
+              );
+              socket.emit(WS_EVENTS.RESULTS_UPDATED, {
+                sessionId,
+                questionId: syncPayload.currentQuestion.id,
+                questionType: syncPayload.currentQuestion.type,
+                summary,
+                sequence: summary.sequence ?? 1,
+                timestamp: new Date().toISOString(),
+              });
+            }
+            if (role === 'PRESENTER' || syncPayload.leaderboardVisible) {
+              const lb = await getSessionLeaderboard(sessionId);
+              if (lb.entries.some((e) => e.totalScore > 0 || e.totalAnswered > 0)) {
+                socket.emit(WS_EVENTS.LEADERBOARD_UPDATED, lb);
+              }
+            }
+          }
+        } catch (err) {
+          console.error('[Socket Initial Sync Error]:', err instanceof Error ? err.message : 'Error');
+        }
+      })();
     });
   }
 
@@ -745,6 +824,12 @@ export class SocketManager {
       select: { id: true, sessionCode: true, status: true },
     });
 
+    if (targetStatus === 'PAUSED' || targetStatus === 'ENDED') {
+      this.clearSessionTimer(sessionId);
+    } else if (targetStatus === 'ACTIVE' && session.status === 'WAITING') {
+      await this.startCurrentQuestionTimer(sessionId);
+    }
+
     await this.broadcastSessionLifecycle(
       updated.id,
       eventName,
@@ -754,6 +839,139 @@ export class SocketManager {
 
     if (targetStatus === 'ENDED') {
       this.scheduleSessionCleanup(sessionId);
+    }
+  }
+
+  public clearSessionTimer(sessionId: string): void {
+    const existing = this.sessionTimers.get(sessionId);
+    if (existing) {
+      clearTimeout(existing);
+      this.sessionTimers.delete(sessionId);
+    }
+  }
+
+  public async startCurrentQuestionTimer(sessionId: string): Promise<void> {
+    this.clearSessionTimer(sessionId);
+
+    const session = await prisma.liveSession.findUnique({
+      where: { id: sessionId },
+      include: {
+        presentation: {
+          select: {
+            questions: {
+              orderBy: { position: 'asc' },
+              include: {
+                options: { select: { id: true, isCorrect: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!session || session.status === 'ENDED') return;
+    const questions = session.presentation.questions;
+    if (questions.length === 0) return;
+    const idx = Math.min(Math.max(0, session.currentQuestionIndex), questions.length - 1);
+    const activeQ = questions[idx];
+    const settings = parseQuestionSettings(activeQ.settings);
+    const timeLimit =
+      typeof settings.timeLimitSeconds === 'number' && settings.timeLimitSeconds > 0
+        ? Math.min(settings.timeLimitSeconds, 600)
+        : null;
+
+    const now = new Date();
+    const closesAt = timeLimit ? new Date(now.getTime() + timeLimit * 1000) : null;
+
+    await prisma.liveSession.update({
+      where: { id: sessionId },
+      data: {
+        questionStartedAt: now,
+        questionClosesAt: closesAt,
+        questionClosed: false,
+      },
+    });
+
+    const isQuiz = isQuizQuestion(activeQ.type as QuestionType, settings, activeQ.options);
+    const timerState: QuizTimerState = {
+      questionId: activeQ.id,
+      isQuiz,
+      timeLimitSeconds: timeLimit,
+      startedAt: now.toISOString(),
+      closesAt: closesAt ? closesAt.toISOString() : null,
+      isClosed: false,
+      remainingSeconds: timeLimit,
+    };
+
+    const roomName = getSessionRoom(sessionId);
+    this.liveNs?.to(roomName).emit(WS_EVENTS.QUESTION_TIMER_STARTED, {
+      sessionId,
+      timer: timerState,
+      timestamp: now.toISOString(),
+    });
+
+    if (timeLimit && closesAt) {
+      const handle = setTimeout(() => {
+        void this.closeCurrentQuestion(sessionId, 'TIMER_EXPIRED');
+      }, timeLimit * 1000);
+      this.sessionTimers.set(sessionId, handle);
+    }
+  }
+
+  public async closeCurrentQuestion(
+    sessionId: string,
+    reason: 'TIMER_EXPIRED' | 'PRESENTER_CLOSED'
+  ): Promise<void> {
+    this.clearSessionTimer(sessionId);
+
+    const session = await prisma.liveSession.findUnique({
+      where: { id: sessionId },
+      include: {
+        presentation: {
+          select: {
+            questions: {
+              orderBy: { position: 'asc' },
+              include: {
+                options: { select: { id: true, isCorrect: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!session || session.status === 'ENDED') return;
+    const questions = session.presentation.questions;
+    if (questions.length === 0) return;
+    const idx = Math.min(Math.max(0, session.currentQuestionIndex), questions.length - 1);
+    const activeQ = questions[idx];
+    const settings = parseQuestionSettings(activeQ.settings);
+
+    await prisma.liveSession.update({
+      where: { id: sessionId },
+      data: { questionClosed: true },
+    });
+
+    const isQuiz = isQuizQuestion(activeQ.type as QuestionType, settings, activeQ.options);
+    const correctOptionIds = isQuiz
+      ? activeQ.options.filter((o) => o.isCorrect).map((o) => o.id)
+      : undefined;
+
+    const roomName = getSessionRoom(sessionId);
+    this.liveNs?.to(roomName).emit(WS_EVENTS.QUESTION_CLOSED, {
+      sessionId,
+      questionId: activeQ.id,
+      reason,
+      ...(correctOptionIds ? { correctOptionIds } : {}),
+      timestamp: new Date().toISOString(),
+    });
+
+    const syncPayload = await this.buildStateSyncPayload(sessionId);
+    if (syncPayload) {
+      this.liveNs?.to(roomName).emit(WS_EVENTS.PRESENTATION_STATE_SYNC, syncPayload);
+    }
+    if (isQuiz) {
+      await this.broadcastLeaderboard(sessionId);
     }
   }
 
@@ -838,21 +1056,25 @@ export class SocketManager {
       data: { currentQuestionIndex: targetIndex },
     });
 
+    await this.startCurrentQuestionTimer(sessionId);
+
     const activeQ = questions[targetIndex];
     const formattedQuestion = this.formatLiveQuestion(activeQ);
     const roomName = getSessionRoom(sessionId);
+
+    const syncPayload = await this.buildStateSyncPayload(sessionId);
 
     const changedPayload: QuestionChangedPayload = {
       sessionId,
       currentQuestionIndex: targetIndex,
       totalQuestions: questions.length,
       currentQuestion: formattedQuestion,
+      timer: syncPayload?.timer ?? null,
       timestamp: new Date().toISOString(),
     };
 
     this.liveNs?.to(roomName).emit(WS_EVENTS.QUESTION_CHANGED, changedPayload);
 
-    const syncPayload = await this.buildStateSyncPayload(sessionId);
     if (syncPayload) {
       this.liveNs?.to(roomName).emit(WS_EVENTS.PRESENTATION_STATE_SYNC, syncPayload);
     }
@@ -904,7 +1126,7 @@ export class SocketManager {
               include: {
                 options: {
                   orderBy: { orderIndex: 'asc' },
-                  select: { id: true, text: true, orderIndex: true },
+                  select: { id: true, text: true, isCorrect: true, orderIndex: true },
                 },
               },
             },
@@ -920,8 +1142,48 @@ export class SocketManager {
       questions.length > 0
         ? Math.min(Math.max(0, session.currentQuestionIndex), questions.length - 1)
         : 0;
-    const currentQ = questions.length > 0 ? this.formatLiveQuestion(questions[boundedIndex]) : null;
+    const rawCurrentQ = questions.length > 0 ? questions[boundedIndex] : null;
+    const currentQ = rawCurrentQ ? this.formatLiveQuestion(rawCurrentQ) : null;
     const tracker = this.sessionConnections.get(sessionId);
+
+    let timer: QuizTimerState | null = null;
+    let correctOptionIds: string[] | undefined;
+
+    if (rawCurrentQ) {
+      const settings = parseQuestionSettings(rawCurrentQ.settings);
+      const isQuiz = isQuizQuestion(
+        rawCurrentQ.type as QuestionType,
+        settings,
+        rawCurrentQ.options
+      );
+      const timeLimit =
+        typeof settings.timeLimitSeconds === 'number' && settings.timeLimitSeconds > 0
+          ? Math.min(settings.timeLimitSeconds, 600)
+          : null;
+      const isClosed =
+        session.questionClosed ||
+        Boolean(session.questionClosesAt && new Date() > session.questionClosesAt);
+      const remainingSeconds =
+        isClosed
+          ? 0
+          : session.questionClosesAt
+            ? Math.max(0, Math.ceil((session.questionClosesAt.getTime() - Date.now()) / 1000))
+            : timeLimit;
+
+      timer = {
+        questionId: rawCurrentQ.id,
+        isQuiz,
+        timeLimitSeconds: timeLimit,
+        startedAt: session.questionStartedAt ? session.questionStartedAt.toISOString() : null,
+        closesAt: session.questionClosesAt ? session.questionClosesAt.toISOString() : null,
+        isClosed,
+        remainingSeconds,
+      };
+
+      if (isQuiz && isClosed) {
+        correctOptionIds = rawCurrentQ.options.filter((o) => o.isCorrect).map((o) => o.id);
+      }
+    }
 
     return {
       sessionId: session.id,
@@ -936,6 +1198,9 @@ export class SocketManager {
       presenterConnected: (tracker?.presenterSockets.size ?? 0) > 0,
       resultsVisible: session.resultsVisible,
       revealAfterVote: session.revealAfterVote,
+      leaderboardVisible: session.leaderboardVisible,
+      timer,
+      ...(correctOptionIds ? { correctOptionIds } : {}),
       timestamp: new Date().toISOString(),
     };
   }
@@ -960,9 +1225,14 @@ export class SocketManager {
     if (syncPayload) {
       this.liveNs.to(roomName).emit(WS_EVENTS.PRESENTATION_STATE_SYNC, syncPayload);
     }
+
+    if (status === 'ENDED') {
+      await this.broadcastLeaderboard(sessionId);
+    }
   }
 
   public scheduleSessionCleanup(sessionId: string): void {
+    this.clearSessionTimer(sessionId);
     const roomName = getSessionRoom(sessionId);
     setTimeout(() => {
       this.liveNs?.in(roomName).disconnectSockets(true);
@@ -970,23 +1240,28 @@ export class SocketManager {
     }, 150);
   }
 
-  public broadcastResponseResult(result: SubmitResponseResult, participantId?: string): void {
+  public async broadcastResponseResult(result: SubmitResponseResult, participantId?: string): Promise<void> {
     if (!this.liveNs) return;
     const roomName = getSessionRoom(result.sessionId);
     const timestamp = new Date().toISOString();
+    const tracker = this.sessionConnections.get(result.sessionId);
 
-    this.liveNs.to(roomName).emit(WS_EVENTS.RESPONSE_SUBMITTED, {
-      sessionId: result.sessionId,
-      questionId: result.questionId,
-      questionType: result.questionType,
-      totalResponses: result.summary.totalResponses,
-      uniqueRespondents: result.summary.uniqueRespondents,
-      connectedParticipants: result.summary.connectedParticipants,
-      participationPercentage: result.summary.participationPercentage,
-      summary: result.summary,
-      timestamp,
+    const sessionVis = await prisma.liveSession.findUnique({
+      where: { id: result.sessionId },
+      select: { resultsVisible: true, revealAfterVote: true },
     });
+    const resultsVisible = sessionVis?.resultsVisible ?? true;
+    const revealAfterVote = sessionVis?.revealAfterVote ?? false;
 
+    const emitToTargets = (socketIds: Iterable<string>, event: string, payload: unknown) => {
+      for (const sid of socketIds) {
+        this.liveNs?.to(sid).emit(event, payload);
+      }
+    };
+
+    const presenterSockets = tracker ? Array.from(tracker.presenterSockets) : [];
+
+    // Aggregate counts are always safe to broadcast to the session room
     this.liveNs.to(roomName).emit(WS_EVENTS.RESPONSE_COUNT_UPDATED, {
       sessionId: result.sessionId,
       questionId: result.questionId,
@@ -997,7 +1272,22 @@ export class SocketManager {
       timestamp,
     });
 
-    const resultsPayload = {
+    // Presenters always receive full unredacted results (including hidden Q&A items)
+    if (presenterSockets.length > 0) {
+      emitToTargets(presenterSockets, WS_EVENTS.RESPONSE_SUBMITTED, {
+        sessionId: result.sessionId,
+        questionId: result.questionId,
+        questionType: result.questionType,
+        totalResponses: result.summary.totalResponses,
+        uniqueRespondents: result.summary.uniqueRespondents,
+        connectedParticipants: result.summary.connectedParticipants,
+        participationPercentage: result.summary.participationPercentage,
+        summary: result.summary,
+        timestamp,
+      });
+    }
+
+    const presenterResultsPayload = {
       sessionId: result.sessionId,
       questionId: result.questionId,
       questionType: result.questionType,
@@ -1006,44 +1296,105 @@ export class SocketManager {
       timestamp,
     };
 
-    this.liveNs.to(roomName).emit(WS_EVENTS.RESULTS_UPDATED, resultsPayload);
+    // Sanitized summary for participants (excludes hidden Q&A items)
+    const participantSummary =
+      result.summary.qnaQuestions !== undefined
+        ? {
+            ...result.summary,
+            qnaQuestions: result.summary.qnaQuestions.filter((q) => !q.isHidden),
+          }
+        : result.summary;
 
-    if (
+    const participantResultsPayload = {
+      sessionId: result.sessionId,
+      questionId: result.questionId,
+      questionType: result.questionType,
+      summary: participantSummary,
+      sequence: result.summary.sequence ?? 1,
+      timestamp,
+    };
+
+    const typeSpecificEvent =
       result.questionType === 'MULTIPLE_CHOICE' ||
       result.questionType === 'POLL' ||
       result.questionType === 'TRUE_FALSE'
-    ) {
-      this.liveNs.to(roomName).emit(WS_EVENTS.CHART_DATA_UPDATED, resultsPayload);
-    } else if (result.questionType === 'RATING') {
-      this.liveNs.to(roomName).emit(WS_EVENTS.RATING_RESULTS_UPDATED, resultsPayload);
-    } else if (result.questionType === 'WORD_CLOUD') {
-      this.liveNs.to(roomName).emit(WS_EVENTS.WORD_CLOUD_UPDATED, resultsPayload);
-    } else if (result.questionType === 'Q_AND_A') {
-      this.liveNs.to(roomName).emit(WS_EVENTS.QNA_QUESTION_UPDATED, resultsPayload);
+        ? WS_EVENTS.CHART_DATA_UPDATED
+        : result.questionType === 'RATING'
+          ? WS_EVENTS.RATING_RESULTS_UPDATED
+          : result.questionType === 'WORD_CLOUD'
+            ? WS_EVENTS.WORD_CLOUD_UPDATED
+            : result.questionType === 'Q_AND_A'
+              ? WS_EVENTS.QNA_QUESTION_UPDATED
+              : null;
+
+    if (presenterSockets.length > 0) {
+      emitToTargets(presenterSockets, WS_EVENTS.RESULTS_UPDATED, presenterResultsPayload);
+      if (typeSpecificEvent) {
+        emitToTargets(presenterSockets, typeSpecificEvent, presenterResultsPayload);
+      }
+      if (result.questionType === 'WORD_CLOUD' && result.wordCloudWord) {
+        emitToTargets(presenterSockets, WS_EVENTS.WORD_CLOUD_RESPONSE_RECEIVED, {
+          sessionId: result.sessionId,
+          questionId: result.questionId,
+          word: result.wordCloudWord,
+          totalResponses: result.summary.totalResponses,
+          timestamp,
+        });
+      }
+      if (result.questionType === 'Q_AND_A' && result.qnaItem) {
+        emitToTargets(presenterSockets, WS_EVENTS.QNA_QUESTION_RECEIVED, {
+          sessionId: result.sessionId,
+          questionId: result.questionId,
+          item: result.qnaItem,
+          totalResponses: result.summary.totalResponses,
+          timestamp,
+        });
+      }
     }
 
-    if (result.questionType === 'WORD_CLOUD' && result.wordCloudWord) {
-      this.liveNs.to(roomName).emit(WS_EVENTS.WORD_CLOUD_RESPONSE_RECEIVED, {
-        sessionId: result.sessionId,
-        questionId: result.questionId,
-        word: result.wordCloudWord,
-        totalResponses: result.summary.totalResponses,
-        timestamp,
-      });
-    }
+    // Participants receive results only when resultsVisible is true (or Q&A), or for the submitting voter if revealAfterVote is true
+    if (tracker) {
+      const canBroadcastToAllParticipants = resultsVisible || result.questionType === 'Q_AND_A';
+      const targetParticipantSockets: string[] = [];
 
-    if (result.questionType === 'Q_AND_A' && result.qnaItem) {
-      this.liveNs.to(roomName).emit(WS_EVENTS.QNA_QUESTION_RECEIVED, {
-        sessionId: result.sessionId,
-        questionId: result.questionId,
-        item: result.qnaItem,
-        totalResponses: result.summary.totalResponses,
-        timestamp,
-      });
+      if (canBroadcastToAllParticipants) {
+        for (const pSet of tracker.participantSockets.values()) {
+          for (const sid of pSet) targetParticipantSockets.push(sid);
+        }
+      } else if (revealAfterVote && participantId) {
+        const pSet = tracker.participantSockets.get(participantId);
+        if (pSet) {
+          for (const sid of pSet) targetParticipantSockets.push(sid);
+        }
+      }
+
+      if (targetParticipantSockets.length > 0) {
+        emitToTargets(targetParticipantSockets, WS_EVENTS.RESULTS_UPDATED, participantResultsPayload);
+        if (typeSpecificEvent) {
+          emitToTargets(targetParticipantSockets, typeSpecificEvent, participantResultsPayload);
+        }
+        if (result.questionType === 'WORD_CLOUD' && result.wordCloudWord) {
+          emitToTargets(targetParticipantSockets, WS_EVENTS.WORD_CLOUD_RESPONSE_RECEIVED, {
+            sessionId: result.sessionId,
+            questionId: result.questionId,
+            word: result.wordCloudWord,
+            totalResponses: result.summary.totalResponses,
+            timestamp,
+          });
+        }
+        if (result.questionType === 'Q_AND_A' && result.qnaItem && !result.qnaItem.isHidden) {
+          emitToTargets(targetParticipantSockets, WS_EVENTS.QNA_QUESTION_RECEIVED, {
+            sessionId: result.sessionId,
+            questionId: result.questionId,
+            item: result.qnaItem,
+            totalResponses: result.summary.totalResponses,
+            timestamp,
+          });
+        }
+      }
     }
 
     if (participantId) {
-      const tracker = this.sessionConnections.get(result.sessionId);
       const pSockets = tracker?.participantSockets.get(participantId);
       if (pSockets) {
         for (const sid of pSockets) {
@@ -1051,6 +1402,47 @@ export class SocketManager {
         }
       }
     }
+
+    if (result.quizFeedback) {
+      await this.broadcastLeaderboard(result.sessionId);
+    }
+  }
+
+  public async broadcastLeaderboard(sessionId: string): Promise<void> {
+    if (!this.liveNs) return;
+    try {
+      const leaderboard = await getSessionLeaderboard(sessionId);
+      const tracker = this.sessionConnections.get(sessionId);
+      if (!tracker) return;
+
+      for (const sid of tracker.presenterSockets) {
+        this.liveNs.to(sid).emit(WS_EVENTS.LEADERBOARD_UPDATED, leaderboard);
+      }
+
+      if (leaderboard.leaderboardVisible || leaderboard.isFinal) {
+        for (const pSet of tracker.participantSockets.values()) {
+          for (const sid of pSet) {
+            this.liveNs.to(sid).emit(WS_EVENTS.LEADERBOARD_UPDATED, leaderboard);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[Socket Leaderboard Error]:', err instanceof Error ? err.message : 'Error');
+    }
+  }
+
+  public async broadcastLeaderboardVisibility(
+    sessionId: string,
+    leaderboardVisible: boolean
+  ): Promise<void> {
+    if (!this.liveNs) return;
+    const roomName = getSessionRoom(sessionId);
+    this.liveNs.to(roomName).emit(WS_EVENTS.LEADERBOARD_VISIBILITY_UPDATED, {
+      sessionId,
+      leaderboardVisible,
+      timestamp: new Date().toISOString(),
+    });
+    await this.broadcastLeaderboard(sessionId);
   }
 
   public broadcastQnaUpvote(result: QnaUpvoteResult): void {

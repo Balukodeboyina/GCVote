@@ -1,5 +1,8 @@
 import {
+  Grid2x2Point,
+  GridQuadrant,
   ParticipantQuestionStatus,
+  ParticipantQuizFeedback,
   QnAItemSummary,
   QuestionResponseSummary,
   QuestionSettings,
@@ -27,6 +30,46 @@ export interface SubmitResponseResult {
   summary: QuestionResponseSummary;
   wordCloudWord?: string;
   qnaItem?: QnAItemSummary;
+  quizFeedback?: ParticipantQuizFeedback | null;
+}
+
+export function isQuizQuestion(
+  questionType: QuestionType,
+  settings: QuestionSettings,
+  options: Array<{ isCorrect?: boolean }>
+): boolean {
+  if (questionType !== 'MULTIPLE_CHOICE' && questionType !== 'TRUE_FALSE') {
+    return false;
+  }
+  return Boolean(settings.isQuiz || settings.hasCorrectAnswer || options.some((o) => o.isCorrect));
+}
+
+export function computeQuizScore(params: {
+  isCorrect: boolean;
+  settings: QuestionSettings;
+  responseTimeMs: number | null;
+}): number {
+  if (!params.isCorrect) return 0;
+  const basePoints =
+    typeof params.settings.points === 'number' &&
+    Number.isFinite(params.settings.points) &&
+    params.settings.points > 0
+      ? Math.min(Math.round(params.settings.points), 10000)
+      : 1000;
+
+  const rule = params.settings.scoringRule ?? 'SPEED_BONUS';
+  const timeLimit =
+    typeof params.settings.timeLimitSeconds === 'number' && params.settings.timeLimitSeconds > 0
+      ? params.settings.timeLimitSeconds
+      : 0;
+
+  if (rule === 'FIXED' || timeLimit <= 0 || params.responseTimeMs === null) {
+    return basePoints;
+  }
+
+  const totalMs = timeLimit * 1000;
+  const remainingFraction = Math.max(0, Math.min(1, 1 - params.responseTimeMs / totalMs));
+  return Math.round(basePoints * (0.5 + 0.5 * remainingFraction));
 }
 
 const responseSequenceMap = new Map<string, number>();
@@ -144,7 +187,14 @@ export async function submitQuestionResponse(params: {
     // 1. Validate session exists and is ACTIVE
     const session = await prisma.liveSession.findUnique({
       where: { id: sessionId },
-      select: { id: true, status: true, presentationId: true },
+      select: {
+        id: true,
+        status: true,
+        presentationId: true,
+        questionStartedAt: true,
+        questionClosesAt: true,
+        questionClosed: true,
+      },
     });
 
     if (!session) {
@@ -163,10 +213,18 @@ export async function submitQuestionResponse(params: {
       throw new ResponseValidationError('Responses are only accepted while the session is ACTIVE.', 409);
     }
 
+    // Late submission guard (timer expired or presenter closed question)
+    if (session.questionClosed || (session.questionClosesAt && new Date() > session.questionClosesAt)) {
+      throw new ResponseValidationError(
+        'Time has expired for this question. Late submissions are not accepted.',
+        409
+      );
+    }
+
     // 2. Validate participant belongs to this session
     const participant = await prisma.sessionParticipant.findFirst({
       where: { id: participantId, sessionId },
-      select: { id: true, displayName: true },
+      select: { id: true, displayName: true, totalScore: true },
     });
 
     if (!participant) {
@@ -182,7 +240,7 @@ export async function submitQuestionResponse(params: {
       include: {
         options: {
           orderBy: { orderIndex: 'asc' },
-          select: { id: true, text: true, orderIndex: true },
+          select: { id: true, text: true, isCorrect: true, orderIndex: true },
         },
       },
     });
@@ -195,6 +253,12 @@ export async function submitQuestionResponse(params: {
     }
 
     const questionType = question.type as QuestionType;
+    if (questionType === 'CONTENT_SLIDE') {
+      throw new ResponseValidationError(
+        'Content slides are informational only and do not accept responses.',
+        400
+      );
+    }
     const settings = parseQuestionSettings(question.settings);
     const maxAllowed = getMaxAllowedResponses(questionType, settings);
 
@@ -361,6 +425,81 @@ export async function submitQuestionResponse(params: {
         isAnonymous,
         authorName: isAnonymous ? 'Anonymous' : participant.displayName,
       };
+    } else if (questionType === 'RANKING') {
+      if (!Array.isArray(payload.rankedOptionIds) || payload.rankedOptionIds.length === 0) {
+        throw new ResponseValidationError('Please rank the available options before submitting.', 400);
+      }
+      if (question.options.length < 2) {
+        throw new ResponseValidationError('Ranking question requires at least 2 options.', 400);
+      }
+      const uniqueIds = Array.from(new Set(payload.rankedOptionIds));
+      const validIds = new Set(question.options.map((o) => o.id));
+      if (
+        uniqueIds.length !== payload.rankedOptionIds.length ||
+        uniqueIds.length !== question.options.length ||
+        uniqueIds.some((id) => !validIds.has(id))
+      ) {
+        throw new ResponseValidationError(
+          'Ranking submission must include every valid option exactly once.',
+          400
+        );
+      }
+      responseDataObj = { rankedOptionIds: uniqueIds };
+    } else if (questionType === 'GRID_2X2') {
+      if (
+        !payload.gridPoint ||
+        typeof payload.gridPoint.x !== 'number' ||
+        typeof payload.gridPoint.y !== 'number' ||
+        !Number.isFinite(payload.gridPoint.x) ||
+        !Number.isFinite(payload.gridPoint.y) ||
+        payload.gridPoint.x < 0 ||
+        payload.gridPoint.x > 100 ||
+        payload.gridPoint.y < 0 ||
+        payload.gridPoint.y > 100
+      ) {
+        throw new ResponseValidationError(
+          'Please place a point within the 2x2 grid (x and y between 0 and 100).',
+          400
+        );
+      }
+      const x = Number(payload.gridPoint.x.toFixed(2));
+      const y = Number(payload.gridPoint.y.toFixed(2));
+      const quadrant: GridQuadrant =
+        x < 50 ? (y >= 50 ? 'TOP_LEFT' : 'BOTTOM_LEFT') : y >= 50 ? 'TOP_RIGHT' : 'BOTTOM_RIGHT';
+      responseDataObj = { x, y, quadrant };
+    } else if (questionType === 'POINTS_100') {
+      if (question.options.length < 2) {
+        throw new ResponseValidationError('100-Point question requires at least 2 options.', 400);
+      }
+      if (!payload.allocations || typeof payload.allocations !== 'object') {
+        throw new ResponseValidationError('Please allocate 100 points across the options.', 400);
+      }
+      const validIds = new Set(question.options.map((o) => o.id));
+      for (const key of Object.keys(payload.allocations)) {
+        if (!validIds.has(key)) {
+          throw new ResponseValidationError('Allocation contains an invalid option.', 400);
+        }
+      }
+      const normalized: Record<string, number> = {};
+      let sum = 0;
+      for (const opt of question.options) {
+        const val = payload.allocations[opt.id] ?? 0;
+        if (typeof val !== 'number' || !Number.isInteger(val) || val < 0 || val > 100) {
+          throw new ResponseValidationError(
+            'Each option must receive a whole number of points between 0 and 100.',
+            400
+          );
+        }
+        normalized[opt.id] = val;
+        sum += val;
+      }
+      if (sum !== 100) {
+        throw new ResponseValidationError(
+          `Total points allocated must equal exactly 100 (received ${sum}).`,
+          400
+        );
+      }
+      responseDataObj = { allocations: normalized };
     } else {
       throw new ResponseValidationError(`Unsupported question type: ${questionType}`, 400);
     }
@@ -401,13 +540,37 @@ export async function submitQuestionResponse(params: {
       }
     }
 
-    const responseRecord = await prisma.questionResponse.create({
+    // Quiz evaluation & scoring (if applicable)
+    const quizMode = isQuizQuestion(questionType, settings, question.options);
+    const correctOptionIds = question.options.filter((o) => o.isCorrect).map((o) => o.id);
+    let isCorrectAnswer: boolean | null = null;
+    let pointsAwarded = 0;
+    const responseTimeMs = session.questionStartedAt
+      ? Math.max(0, Date.now() - session.questionStartedAt.getTime())
+      : null;
+
+    if (quizMode && correctOptionIds.length > 0) {
+      const selectedSet = new Set(selectedOptionIds);
+      isCorrectAnswer =
+        selectedSet.size === correctOptionIds.length &&
+        correctOptionIds.every((cid) => selectedSet.has(cid));
+      pointsAwarded = computeQuizScore({
+        isCorrect: isCorrectAnswer,
+        settings,
+        responseTimeMs,
+      });
+    }
+
+    const createOp = prisma.questionResponse.create({
       data: {
         sessionId,
         questionId: question.id,
         participantId,
         responseType: questionType,
         responseData: JSON.stringify(responseDataObj),
+        isCorrect: isCorrectAnswer,
+        pointsAwarded,
+        responseTimeMs,
         ...(selectedOptionIds.length > 0 && {
           selectedOptions: {
             create: selectedOptionIds.map((optionId) => ({ optionId })),
@@ -416,10 +579,41 @@ export async function submitQuestionResponse(params: {
       },
     });
 
+    let responseRecord;
+    let updatedTotalScore = participant.totalScore;
+
+    if (pointsAwarded > 0) {
+      const [rec, updatedParticipant] = await prisma.$transaction([
+        createOp,
+        prisma.sessionParticipant.update({
+          where: { id: participantId },
+          data: { totalScore: { increment: pointsAwarded } },
+          select: { totalScore: true },
+        }),
+      ]);
+      responseRecord = rec;
+      updatedTotalScore = updatedParticipant.totalScore;
+    } else {
+      responseRecord = await createOp;
+    }
+
     const created = {
       responseRecord,
       newCount: existingResponses.length + 1,
     };
+
+    const quizFeedback: ParticipantQuizFeedback | null =
+      quizMode && isCorrectAnswer !== null
+        ? {
+            questionId: question.id,
+            isQuiz: true,
+            isCorrect: isCorrectAnswer,
+            pointsAwarded,
+            totalScore: updatedTotalScore,
+            responseTimeMs,
+            correctOptionIds,
+          }
+        : null;
 
     if (questionType === 'Q_AND_A') {
       qnaItem = {
@@ -440,6 +634,7 @@ export async function submitQuestionResponse(params: {
       canSubmitMore: created.newCount < maxAllowed,
       hasSubmitted: true,
       lastSubmittedAt: created.responseRecord.createdAt.toISOString(),
+      quizFeedback,
     };
 
     const summary = await getQuestionResponseSummary(
@@ -457,6 +652,7 @@ export async function submitQuestionResponse(params: {
       summary,
       wordCloudWord,
       qnaItem,
+      quizFeedback,
     };
   });
 }
@@ -471,7 +667,12 @@ export async function getParticipantQuestionStatus(
 ): Promise<ParticipantQuestionStatus> {
   const question = await prisma.question.findUnique({
     where: { id: questionId },
-    select: { id: true, type: true, settings: true },
+    select: {
+      id: true,
+      type: true,
+      settings: true,
+      options: { select: { id: true, isCorrect: true } },
+    },
   });
 
   if (!question) {
@@ -481,20 +682,42 @@ export async function getParticipantQuestionStatus(
   const settings = parseQuestionSettings(question.settings);
   const maxAllowed = getMaxAllowedResponses(question.type as QuestionType, settings);
 
-  const responses = await prisma.questionResponse.findMany({
-    where: { sessionId, questionId, participantId },
-    orderBy: { createdAt: 'desc' },
-    select: { createdAt: true },
-  });
+  const [responses, participant] = await Promise.all([
+    prisma.questionResponse.findMany({
+      where: { sessionId, questionId, participantId },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, isCorrect: true, pointsAwarded: true, responseTimeMs: true },
+    }),
+    prisma.sessionParticipant.findUnique({
+      where: { id: participantId },
+      select: { totalScore: true },
+    }),
+  ]);
 
   const submittedCount = responses.length;
+  const latest = responses[0];
+  const quizMode = isQuizQuestion(question.type as QuestionType, settings, question.options);
+  const quizFeedback: ParticipantQuizFeedback | null =
+    quizMode && latest && latest.isCorrect !== null
+      ? {
+          questionId,
+          isQuiz: true,
+          isCorrect: latest.isCorrect,
+          pointsAwarded: latest.pointsAwarded,
+          totalScore: participant?.totalScore ?? 0,
+          responseTimeMs: latest.responseTimeMs,
+          correctOptionIds: question.options.filter((o) => o.isCorrect).map((o) => o.id),
+        }
+      : null;
+
   return {
     questionId,
     submittedCount,
     maxAllowed,
     canSubmitMore: submittedCount < maxAllowed,
     hasSubmitted: submittedCount > 0,
-    lastSubmittedAt: responses[0]?.createdAt.toISOString() ?? null,
+    lastSubmittedAt: latest?.createdAt.toISOString() ?? null,
+    quizFeedback,
   };
 }
 
@@ -735,6 +958,132 @@ export async function getQuestionResponseSummary(
     }
 
     summary.qnaQuestions = mapped.slice(0, 100);
+  } else if (questionType === 'RANKING') {
+    const n = question.options.length;
+    const scoreMap = new Map<string, number>();
+    const rankSumMap = new Map<string, number>();
+    const countMap = new Map<string, number>();
+    const firstPlaceMap = new Map<string, number>();
+
+    for (const opt of question.options) {
+      scoreMap.set(opt.id, 0);
+      rankSumMap.set(opt.id, 0);
+      countMap.set(opt.id, 0);
+      firstPlaceMap.set(opt.id, 0);
+    }
+
+    for (const r of responses) {
+      try {
+        const data = JSON.parse(r.responseData);
+        const order = Array.isArray(data.rankedOptionIds) ? (data.rankedOptionIds as string[]) : [];
+        order.forEach((optId, idx) => {
+          if (!scoreMap.has(optId)) return;
+          const pts = Math.max(1, n - idx);
+          scoreMap.set(optId, (scoreMap.get(optId) ?? 0) + pts);
+          rankSumMap.set(optId, (rankSumMap.get(optId) ?? 0) + (idx + 1));
+          countMap.set(optId, (countMap.get(optId) ?? 0) + 1);
+          if (idx === 0) {
+            firstPlaceMap.set(optId, (firstPlaceMap.get(optId) ?? 0) + 1);
+          }
+        });
+      } catch {
+        // ignore malformed
+      }
+    }
+
+    summary.ranking = question.options
+      .map((opt) => {
+        const votes = countMap.get(opt.id) ?? 0;
+        const sumRank = rankSumMap.get(opt.id) ?? 0;
+        return {
+          optionId: opt.id,
+          text: opt.text,
+          averageRank: votes > 0 ? Number((sumRank / votes).toFixed(2)) : 0,
+          score: scoreMap.get(opt.id) ?? 0,
+          firstPlaceCount: firstPlaceMap.get(opt.id) ?? 0,
+          totalVotes: votes,
+        };
+      })
+      .sort((a, b) => b.score - a.score || a.averageRank - b.averageRank);
+  } else if (questionType === 'GRID_2X2') {
+    const points: Grid2x2Point[] = [];
+    const quadrants = { topLeft: 0, topRight: 0, bottomLeft: 0, bottomRight: 0 };
+    let sumX = 0;
+    let sumY = 0;
+
+    for (const r of responses) {
+      try {
+        const data = JSON.parse(r.responseData);
+        if (typeof data.x === 'number' && typeof data.y === 'number') {
+          const x = Math.max(0, Math.min(100, data.x));
+          const y = Math.max(0, Math.min(100, data.y));
+          const quadrant: GridQuadrant =
+            x < 50 ? (y >= 50 ? 'TOP_LEFT' : 'BOTTOM_LEFT') : y >= 50 ? 'TOP_RIGHT' : 'BOTTOM_RIGHT';
+          if (quadrant === 'TOP_LEFT') quadrants.topLeft++;
+          else if (quadrant === 'TOP_RIGHT') quadrants.topRight++;
+          else if (quadrant === 'BOTTOM_LEFT') quadrants.bottomLeft++;
+          else quadrants.bottomRight++;
+          sumX += x;
+          sumY += y;
+          if (points.length < 500) {
+            points.push({ x, y, quadrant });
+          }
+        }
+      } catch {
+        // ignore malformed
+      }
+    }
+
+    const n = points.length;
+    summary.grid2x2 = {
+      xAxisLabel: settings.xAxisLabel || 'Horizontal Axis',
+      yAxisLabel: settings.yAxisLabel || 'Vertical Axis',
+      xLowLabel: settings.xLowLabel || 'Low',
+      xHighLabel: settings.xHighLabel || 'High',
+      yLowLabel: settings.yLowLabel || 'Low',
+      yHighLabel: settings.yHighLabel || 'High',
+      avgX: n > 0 ? Number((sumX / n).toFixed(2)) : 50,
+      avgY: n > 0 ? Number((sumY / n).toFixed(2)) : 50,
+      quadrants,
+      points,
+    };
+  } else if (questionType === 'POINTS_100') {
+    const totals = new Map<string, number>();
+    for (const opt of question.options) {
+      totals.set(opt.id, 0);
+    }
+    let validSubmissions = 0;
+    for (const r of responses) {
+      try {
+        const data = JSON.parse(r.responseData);
+        if (data.allocations && typeof data.allocations === 'object') {
+          validSubmissions++;
+          for (const opt of question.options) {
+            const pts = Number(data.allocations[opt.id] ?? 0);
+            if (Number.isFinite(pts) && pts >= 0) {
+              totals.set(opt.id, (totals.get(opt.id) ?? 0) + pts);
+            }
+          }
+        }
+      } catch {
+        // ignore malformed
+      }
+    }
+
+    const grandTotal = Array.from(totals.values()).reduce((a, b) => a + b, 0);
+    summary.points100 = question.options
+      .map((opt) => {
+        const totalPoints = totals.get(opt.id) ?? 0;
+        return {
+          optionId: opt.id,
+          text: opt.text,
+          averagePoints:
+            validSubmissions > 0 ? Number((totalPoints / validSubmissions).toFixed(1)) : 0,
+          totalPoints,
+          percentage: grandTotal > 0 ? Math.round((totalPoints / grandTotal) * 100) : 0,
+        };
+      })
+      .sort((a, b) => b.averagePoints - a.averagePoints);
   }
 
   return summary;

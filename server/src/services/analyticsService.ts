@@ -1,4 +1,11 @@
-import { HistoricalSessionDetail, QuestionResponseSummary, QuestionType, SessionStatus } from '@pulsevote/shared';
+import {
+  HistoricalSessionDetail,
+  LeaderboardEntry,
+  LeaderboardPayload,
+  QuestionResponseSummary,
+  QuestionType,
+  SessionStatus,
+} from '@pulsevote/shared';
 import { prisma } from '../models/prisma.js';
 import { getQuestionResponseSummary, ResponseValidationError } from './responseService.js';
 
@@ -407,6 +414,49 @@ export async function buildSessionCsvExport(
           `${qna.questionText} [Answered: ${qna.isAnswered}, Hidden: ${qna.isHidden}]`,
         ]);
       }
+    } else if (s.ranking && s.ranking.length > 0) {
+      for (const item of s.ranking) {
+        pushRow([
+          ...baseCols,
+          item.text,
+          item.score,
+          '',
+          '',
+          s.totalResponses,
+          `Avg Rank: ${item.averageRank}, 1st Place: ${item.firstPlaceCount}`,
+        ]);
+      }
+    } else if (s.grid2x2) {
+      const g = s.grid2x2;
+      const quadRows: Array<[string, number]> = [
+        ['Top-Left Quadrant', g.quadrants.topLeft],
+        ['Top-Right Quadrant', g.quadrants.topRight],
+        ['Bottom-Left Quadrant', g.quadrants.bottomLeft],
+        ['Bottom-Right Quadrant', g.quadrants.bottomRight],
+      ];
+      for (const [label, count] of quadRows) {
+        pushRow([
+          ...baseCols,
+          label,
+          count,
+          s.totalResponses > 0 ? `${Math.round((count / s.totalResponses) * 100)}%` : '0%',
+          '',
+          s.totalResponses,
+          `Avg (X=${g.avgX}, Y=${g.avgY})`,
+        ]);
+      }
+    } else if (s.points100 && s.points100.length > 0) {
+      for (const item of s.points100) {
+        pushRow([
+          ...baseCols,
+          item.text,
+          item.totalPoints,
+          `${item.percentage}%`,
+          '',
+          s.totalResponses,
+          `Avg Points: ${item.averagePoints}`,
+        ]);
+      }
     } else {
       pushRow([...baseCols, 'No responses', 0, '0%', '', 0, '']);
     }
@@ -449,4 +499,98 @@ export async function buildSessionJsonExport(
     filename: `pulsevote-session-${detail.session.sessionCode}.json`,
     content: JSON.stringify(exportPayload, null, 2),
   };
+}
+
+/**
+ * Computes the session leaderboard with competition ranking and tie handling.
+ */
+export async function getSessionLeaderboard(sessionId: string): Promise<LeaderboardPayload> {
+  const session = await prisma.liveSession.findUnique({
+    where: { id: sessionId },
+    select: { id: true, status: true, leaderboardVisible: true },
+  });
+
+  if (!session) {
+    throw new ResponseValidationError('Live session not found.', 404);
+  }
+
+  const [participants, quizResponses] = await Promise.all([
+    prisma.sessionParticipant.findMany({
+      where: { sessionId },
+      orderBy: [{ totalScore: 'desc' }, { joinedAt: 'asc' }],
+      select: { id: true, displayName: true, totalScore: true },
+    }),
+    prisma.questionResponse.findMany({
+      where: { sessionId, isCorrect: { not: null } },
+      select: { participantId: true, isCorrect: true },
+    }),
+  ]);
+
+  const statsMap = new Map<string, { correctCount: number; totalAnswered: number }>();
+  for (const r of quizResponses) {
+    const cur = statsMap.get(r.participantId) ?? { correctCount: 0, totalAnswered: 0 };
+    cur.totalAnswered += 1;
+    if (r.isCorrect === true) cur.correctCount += 1;
+    statsMap.set(r.participantId, cur);
+  }
+
+  const entries: LeaderboardEntry[] = [];
+  let prevScore: number | null = null;
+  let prevRank = 0;
+
+  participants.forEach((p, idx) => {
+    const rank = prevScore !== null && p.totalScore === prevScore ? prevRank : idx + 1;
+    prevScore = p.totalScore;
+    prevRank = rank;
+    const stats = statsMap.get(p.id) ?? { correctCount: 0, totalAnswered: 0 };
+    entries.push({
+      rank,
+      participantId: p.id,
+      displayName: p.displayName,
+      totalScore: p.totalScore,
+      correctCount: stats.correctCount,
+      totalAnswered: stats.totalAnswered,
+    });
+  });
+
+  return {
+    sessionId,
+    entries,
+    totalParticipants: participants.length,
+    leaderboardVisible: session.leaderboardVisible,
+    isFinal: session.status === 'ENDED',
+    timestamp: new Date().toISOString(),
+  };
+}
+
+/**
+ * Updates presenter leaderboard visibility for a session.
+ */
+export async function updateLeaderboardVisibility(params: {
+  sessionId: string;
+  presenterId: string;
+  leaderboardVisible: boolean;
+}) {
+  const { sessionId, presenterId, leaderboardVisible } = params;
+
+  const session = await prisma.liveSession.findUnique({
+    where: { id: sessionId },
+    include: { presentation: { select: { ownerId: true } } },
+  });
+
+  if (!session) {
+    throw new ResponseValidationError('Live session not found.', 404);
+  }
+  if (session.presenterId !== presenterId || session.presentation.ownerId !== presenterId) {
+    throw new ResponseValidationError(
+      'Forbidden: Only the session presenter can control leaderboard visibility.',
+      403
+    );
+  }
+
+  return prisma.liveSession.update({
+    where: { id: sessionId },
+    data: { leaderboardVisible },
+    select: { leaderboardVisible: true },
+  });
 }
